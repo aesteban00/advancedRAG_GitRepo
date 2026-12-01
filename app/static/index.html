@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Motor Cognitivo (KB) · MongoDB Atlas</title>
-  <link rel="stylesheet" href="/static/style.css?v=59" />
+  <link rel="stylesheet" href="/static/style.css?v=60" />
 </head>
 <body>
   <!-- Barra superior (estilo consola Atlas) -->
@@ -16,6 +16,7 @@
     <nav class="main-tabs">
       <button type="button" data-view="chat" class="active">Chat</button>
       <button type="button" data-view="graph">Grafo</button>
+      <button type="button" data-view="ontology">Ontología</button>
       <button type="button" data-view="explain">Explicación</button>
       <button type="button" data-view="autoembed">¿Por qué Autoembedding?</button>
       <button type="button" data-view="config">Configuración</button>
@@ -187,6 +188,36 @@
         </div>
       </section>
 
+      <!-- ============ Vista ONTOLOGIA (v3): tipos, relaciones, taxonomia y validacion del grafo ============ -->
+      <section id="view-ontology" class="view ot-view" hidden>
+        <div class="ot-col">
+        <h1>Ontología del grafo</h1>
+        <p class="status">La ontología dice qué tipos de entidad y de relación acepta el grafo. <b>Ventaja MongoDB:</b> se aplica como <code>$jsonSchema</code> en la propia colección, así que ningún proceso puede guardar datos que la incumplan.</p>
+        <div class="ot-bar">
+          <select id="ot-version" aria-label="Versión"></select>
+          <span id="ot-count" class="status"></span>
+          <button type="button" id="ot-preview" class="btn">Previsualizar</button>
+          <button type="button" id="ot-save" class="btn">Guardar borrador</button>
+          <button type="button" id="ot-activate" class="btn primary">Activar</button>
+          <button type="button" id="ot-schema" class="btn">Ver $jsonSchema</button>
+        </div>
+        <p id="ot-admin-note" class="status" hidden>Solo el administrador puede editar, guardar o activar. Aquí puedes consultar.</p>
+        <p id="ot-msg" class="status"></p>
+        <div id="ot-preview-out"></div>
+        <section class="card"><details class="fold" open><summary><h2>Taxonomía</h2></summary><div class="fold-body">
+          <div id="ot-tax" class="ot-scroll"></div><button type="button" class="btn ot-add" data-add="taxonomy">+ Nodo</button></div></details></section>
+        <section class="card"><details class="fold" open><summary><h2>Tipos de entidad</h2></summary><div class="fold-body">
+          <div id="ot-types" class="ot-scroll"></div><button type="button" class="btn ot-add" data-add="entity_types">+ Tipo</button>
+          <label class="chk"><input type="checkbox" id="ot-strict"> Estricta: descartar lo que no encaje (si no, se guarda marcado como «unvalidated»)</label></div></details></section>
+        <section class="card"><details class="fold" open><summary><h2>Tipos de relación</h2></summary><div class="fold-body">
+          <div id="ot-rels" class="ot-scroll"></div><button type="button" class="btn ot-add" data-add="relation_types">+ Relación</button></div></details></section>
+        <section class="card"><details class="fold"><summary><h2>Validación del grafo</h2></summary><div class="fold-body">
+          <button type="button" id="ot-validate" class="btn primary">Validar grafo actual</button><div id="ot-valid"></div></div></details></section>
+        <section class="card"><details class="fold"><summary><h2>$jsonSchema generado</h2></summary><div class="fold-body">
+          <pre id="ot-schema-out" class="ot-pre">Pulsa «Ver $jsonSchema».</pre></div></details></section>
+        </div>
+      </section>
+
       <!-- ============ Vista ¿POR QUE AUTOEMBEDDING? (dos imágenes; cada panel se pliega por separado) ============ -->
       <section id="view-autoembed" class="view" hidden>
         <div class="ae-toolbar">
@@ -310,9 +341,10 @@
     </main>
   </div>
 
-  <script src="/static/graph.js?v=59"></script>
-  <script src="/static/explain.js?v=59"></script>
-  <script src="/static/autoembed.js?v=59"></script>
-  <script src="/static/app.js?v=59"></script>
+  <script src="/static/graph.js?v=60"></script>
+  <script src="/static/explain.js?v=60"></script>
+  <script src="/static/ontology.js?v=60"></script>
+  <script src="/static/autoembed.js?v=60"></script>
+  <script src="/static/app.js?v=60"></script>
 </body>
 </html>

@@ -578,3 +578,18 @@ body.autoembed-active .content { padding: 20px 24px; }
 .icon-badge { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; padding: 3px 9px 3px 5px; border-radius: 999px; background: color-mix(in srgb, var(--ic) 12%, #fff); color: var(--ic); border: 1px solid color-mix(in srgb, var(--ic) 35%, #fff); }
 .icon-badge .ic { width: 16px; height: 16px; flex-shrink: 0; }
 .icon-badge .icon-label { font: 600 0.68rem ui-monospace, Menlo, monospace; }
+
+/* ---- Pestaña Ontología: sin panel izquierdo, tablas con scroll horizontal ---- */
+body.ontology-active .sidebar { display: none; }
+.ot-col { flex: 1; min-width: 0; }
+.ot-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.ot-scroll { overflow-x: auto; margin-bottom: 8px; }
+.ot-table { border-collapse: collapse; width: 100%; font-size: 0.85rem; }
+.ot-table th { text-align: left; color: var(--muted); font-weight: 600; padding: 4px 6px; }
+.ot-table td { padding: 3px 4px; }
+.ot-table input, .ot-table select { width: 100%; min-width: 110px; box-sizing: border-box; }
+.ot-rule { padding: 6px 10px; border-radius: 8px; margin: 6px 0; font-size: 0.9rem; }
+.ot-rule.ok { background: #eef8f1; } .ot-rule.bad { background: #fdf0ee; }
+.ot-sample { font-size: 0.8rem; margin: 4px 0 0 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ot-pre { background: #f6f8f9; padding: 12px; border-radius: 8px; overflow: auto; max-height: 420px; font-size: 0.8rem; }
+.ot-add-t { color: #1a8a4a; } .ot-del-t { color: #c0392b; }
