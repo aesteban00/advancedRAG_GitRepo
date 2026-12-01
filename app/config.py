@@ -72,6 +72,8 @@ COLL_GRAPH = "knowledge_graph"         # entidades + relaciones (MongoDBGraphSto
 COLL_FLOWS = "request_flows"
 COLL_SETTINGS = "app_settings"
 COLL_AUDIT = "audit_log"                # quien elimino que y cuando
+COLL_ONTOLOGY = "graph_ontology"        # versiones de la ontologia/taxonomia (v3)
+COLL_FACETS = "facet_definitions"       # definiciones de campos dinamicos (facetas) (v3)
 
 VECTOR_INDEX_CONTEXT = "idx_vector_context"
 VECTOR_INDEX_MULTIMODAL = "idx_vector_multimodal"
@@ -111,6 +113,12 @@ LLM_MAX_RETRIES = 2
 # Esquemas de arquitectura (Excalidraw) para la pestaña "¿Por qué Autoembedding?". Viven en interna/ (no se publica).
 DIAGRAMS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "interna", "esquemas")
 DIAGRAMS = ("arch_CON_autoembedding.png", "arch_SIN_autoembedding.jpeg")
+
+# Facetas: filtros calculados desde el grafo y escritos en los metadatos de cada chunk (v3).
+FACET_MIN_RESULTS = 2     # si la busqueda filtrada devuelve menos fragmentos, se repite sin filtro (plan B)
+FACET_MAX_VALUES = 30     # tope de valores de filtro por consulta
+SEARCH_FACETS = "search_facets"        # documento {faceta: valor|[valores]} -> filtros de $search (BM25)
+SEARCH_FACETS_KV = "search_facets_kv"  # array de "faceta=valor" -> filtro de $vectorSearch (un unico path indexado)
 
 GITHUB_API = "https://api.github.com"
 GITHUB_RAW = "https://raw.githubusercontent.com"

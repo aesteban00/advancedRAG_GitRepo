@@ -39,8 +39,10 @@ def get_store():
     from langchain_mongodb.graphrag.graph import MongoDBGraphStore
     from langchain_openai import ChatOpenAI
 
+    import ontology
     cfg = settings.llm("graph")
-    key = (cfg["base_url"], cfg["model"], cfg["api_key"])
+    onto = ontology.get_active()
+    key = (cfg["base_url"], cfg["model"], cfg["api_key"], onto.name, onto.version)   # nueva version = nuevo store
     if _store is None or key != _store_key:
         if not cfg["api_key"]:
             raise RuntimeError("Falta la API key del LLM de grafo (.env o Configuracion)")
@@ -51,9 +53,11 @@ def get_store():
             collection=db.coll(config.COLL_GRAPH),
             entity_extraction_model=model,
             max_depth=3,
-            allowed_entity_types=config.GRAPH_ENTITY_TYPES,
-            allowed_relationship_types=config.GRAPH_RELATIONSHIP_TYPES,
+            # La ontologia ACTIVA gobierna lo que el LLM puede extraer (tipos, relaciones con dominio/rango y taxonomia).
+            allowed_entity_types=[t.name for t in onto.entity_types],
+            allowed_relationship_types=[r.name for r in onto.relation_types],
             entity_name_examples=ID_RULES,
+            entity_examples=ontology.prompt_block(onto),   # {entity_examples} va al final del prompt de la libreria
         )
         _store_key = key
     return _store
@@ -84,8 +88,83 @@ def make_entity(_id: str, type: str, source: str, attributes: dict | None = None
     }
 
 
-def _bulk_upsert(entities: list[dict]) -> int:
-    """Escritura determinista (sin LLM): upsert + $addToSet de atributos + relaciones sin duplicar."""
+def conform(entities: list[dict], onto, known_types: dict | None = None) -> tuple[list[dict], list[dict]]:
+    """Filtra lo que devuelve el LLM contra la ontologia ANTES de escribir. -> (validas, descartes).
+    Por que en Python y no solo con $jsonSchema: un validador en modo 'error' haria fallar el bulk_write ENTERO por
+    una sola entidad mala. Aqui se descarta solo lo que no encaja; el $jsonSchema queda como red de seguridad."""
+    types = {t.name: t for t in onto.entity_types}
+    rels = {r.name: r for r in onto.relation_types}
+    ANY = "*"
+    ok, rejected = [], []
+    # Normalizacion mecanica de _id: minusculas en Repository y Library (y en los destinos del mismo lote).
+    rename = {e["_id"]: e["_id"].lower() for e in entities
+              if e.get("type") in ("Repository", "Library") and isinstance(e.get("_id"), str) and e["_id"] != e["_id"].lower()}
+    in_batch = {rename.get(e.get("_id"), e.get("_id")): e.get("type") for e in entities if e.get("type") in types}
+    outside = {t for e in entities for t in (e.get("relationships") or {}).get("target_ids", [])
+               if rename.get(t, t) not in in_batch}
+    if known_types is not None:      # (tests) tipos de destinos ya conocidos, sin consultar la BBDD
+        known = known_types
+    else:                            # tipos de los destinos que no vienen en el mismo lote
+        known = {d["_id"]: d.get("type") for d in db.coll(config.COLL_GRAPH).find({"_id": {"$in": list(outside)}}, {"type": 1})} if outside else {}
+
+    for e in entities:
+        eid, et = rename.get(e.get("_id"), e.get("_id")), e.get("type")
+        mark = []
+        if et not in types:
+            if onto.strict:
+                rejected.append({"id": eid, "reason": f"tipo no permitido: {et}"})
+                continue
+            mark.append("tipo_no_permitido")
+        attrs = dict(e.get("attributes") or {})
+        if et in types:
+            missing = [a.name for a in types[et].attributes if a.required and not attrs.get(a.name)]
+            if missing:
+                if onto.strict:
+                    rejected.append({"id": eid, "reason": f"faltan atributos obligatorios: {', '.join(missing)}"})
+                    continue
+                mark.append("atributo_obligatorio")
+        rel = e.get("relationships") or {}
+        keep = {"target_ids": [], "types": [], "attributes": []}
+        for i, tgt in enumerate(rel.get("target_ids", [])):
+            types_l, attrs_l = rel.get("types") or [], rel.get("attributes") or []
+            ty = types_l[i] if i < len(types_l) else None
+            tgt = rename.get(tgt, tgt)
+            r = rels.get(ty)
+            reason = None
+            if r is None:
+                reason = f"relacion no permitida: {ty}"
+            else:
+                dst_t = in_batch.get(tgt) or known.get(tgt)
+                if ANY not in r.domain and et in types and et not in r.domain:
+                    reason = f"{ty}: el origen {et} no esta en el dominio {r.domain}"
+                elif ANY not in r.range and dst_t and dst_t not in r.range:
+                    reason = f"{ty}: el destino {dst_t} no esta en el rango {r.range}"
+            if reason and onto.strict:
+                rejected.append({"id": eid, "reason": reason, "to": tgt})
+                continue
+            if reason:
+                mark.append("relacion_no_valida")
+            keep["target_ids"].append(tgt)
+            keep["types"].append(ty)
+            keep["attributes"].append(attrs_l[i] if i < len(attrs_l) else {})
+        taxon_paths = {n.path for n in onto.taxonomy}
+        taxon = e.get("taxon") if e.get("taxon") in taxon_paths else (types[et].taxon if et in types else None)
+        out = {**e, "_id": eid, "attributes": attrs, "relationships": keep}
+        if taxon:
+            out["taxon"] = taxon
+        if mark:
+            out["attributes"] = {**attrs, "validation": ["unvalidated"]}
+        ok.append(out)
+    return ok, rejected
+
+
+def _bulk_upsert(entities: list[dict], rejected: list | None = None) -> int:
+    """Escritura (sin LLM): conforma con la ontologia, y despues upsert + $addToSet de atributos + relaciones sin duplicar.
+    rejected (opcional): recibe los descartes por la ontologia."""
+    import ontology
+    entities, dropped = conform(entities, ontology.get_active())
+    if rejected is not None:
+        rejected.extend(dropped)
     coll = db.coll(config.COLL_GRAPH)
     ops = []
     for e in entities:
@@ -99,7 +178,7 @@ def _bulk_upsert(entities: list[dict]) -> int:
             if (t, ty) not in have:
                 have.add((t, ty))
                 new.append((t, ty, attrs[i] if i < len(attrs) else {}))
-        update = {"$setOnInsert": {"_id": e["_id"], "type": e["type"]}}
+        update = {"$setOnInsert": {"_id": e["_id"], "type": e["type"], **({"taxon": e["taxon"]} if e.get("taxon") else {})}}
         adds = {f"attributes.{k}": {"$each": _as_list(v)} for k, v in (e.get("attributes") or {}).items()}
         if adds:
             update["$addToSet"] = adds
@@ -116,7 +195,11 @@ def _bulk_upsert(entities: list[dict]) -> int:
 
 
 def upsert_entities(entities: list[dict]) -> int:
-    return _bulk_upsert(entities)
+    rejected: list = []
+    n = _bulk_upsert(entities, rejected)
+    if rejected:
+        print(f"[grafo] {len(rejected)} elementos descartados por la ontologia: {rejected[:3]}")
+    return n
 
 
 def add_text(text: str, source: str, log=None) -> int:
@@ -135,7 +218,10 @@ def add_text(text: str, source: str, log=None) -> int:
             continue
         for e in entities:
             e["attributes"] = {**_norm_attrs(e.get("attributes")), "sources": [source]}
-        total += _bulk_upsert(entities)
+        rejected: list = []
+        total += _bulk_upsert(entities, rejected)
+        if rejected:
+            log(f"  Grafo: {len(rejected)} descartados por la ontologia (p. ej. {rejected[0]['reason']})")
     return total
 
 
