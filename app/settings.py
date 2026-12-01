@@ -20,7 +20,7 @@ DEFAULTS = {
     "llm": {"same_for_all": True,
             "graph": {"base_url": "", "model": ""},
             "chat": {"base_url": "", "model": ""}},
-    "retrieval": {"mode": "hybrid", "search_mode": "hybrid", "top_k": 4, "graph_depth": 2},
+    "retrieval": {"mode": "graph_first", "search_mode": "hybrid", "top_k": 4, "graph_depth": 2},
 }
 _keys = {"graph": "", "chat": ""}  # API keys SOLO en memoria
 
@@ -54,8 +54,8 @@ def _validate(cfg: dict) -> None:
     for s, models in config.EMBEDDING_MODELS.items():
         if emb.get(s) not in models:
             raise ValueError(f"Modelo no permitido para {s}: {emb.get(s)}")
-    if ret["mode"] not in ("hybrid", "vector", "graph"):
-        raise ValueError("retrieval.mode debe ser hybrid, vector o graph")
+    if ret["mode"] not in ("graph_first", "hybrid", "vector", "graph"):
+        raise ValueError("retrieval.mode debe ser graph_first, hybrid, vector o graph")
     if ret["search_mode"] not in config.SEARCH_MODES:
         raise ValueError("retrieval.search_mode debe ser hybrid, vector o bm25")
     if not 1 <= ret["top_k"] <= 20:

@@ -36,6 +36,7 @@ def save_flow(user_id: str, thread_id: str, question: str,
         "graph": result.get("graph"),
         "chunks": result.get("chunks", []),
         "origin": result.get("origin", ""),
+        "facet_filter": result.get("facet_filter"),
         "created_at": datetime.now(timezone.utc),
     }
     return str(_coll().insert_one(doc).inserted_id)

@@ -22,6 +22,7 @@ from openai import OpenAI
 import config
 import graph_store
 import graph_view
+import facets
 import flow_store
 import memory
 import prompts
@@ -143,6 +144,80 @@ def _external_answer(question: str, prev: dict, thread_id: str, use_memory: bool
            "documents": 0, "tokens": usage, "graph": {"nodes": [], "edges": []}, "sources": [], "chunks": []}
 
 
+def _graph_step(question: str, r: dict, ctx: dict, enabled: bool):
+    """Paso del grafo: entidades de la pregunta + $graphLookup. Deja entidades y punto de partida en ctx."""
+    glabel = "Grafo · LLM entidades + $graphLookup"
+    if not enabled:
+        yield _step("graph_search", glabel, "skipped", "modo vector")
+        return
+    yield _step("graph_search", glabel, "running")
+    t0 = time.time()
+    try:
+        g = graph_store.retrieve(question, r["graph_depth"])
+        ctx["entities"], ctx["start"] = g["entities"], g["start"]
+        detail = (f"inicio: {', '.join(g['start'])} · {len(g['entities'])} entidades" if g["start"]
+                  else "no se reconocieron entidades del grafo")
+        yield _step("graph_search", glabel, "done", detail, t0)
+    except Exception as exc:
+        print(f"[aviso] No se pudo consultar el grafo: {exc}")
+        yield _step("graph_search", glabel, "error", str(exc)[:120], t0)
+
+
+def _facet_step(ctx: dict):
+    """Facetas de la consulta: los valores que alcanzo el grafo y que filtraran la busqueda."""
+    label = "Facetas desde el grafo"
+    yield _step("facet_filter", label, "running")
+    t0 = time.time()
+    try:
+        fq = facets.query_filter(ctx["entities"], ctx["start"])
+        ctx["facets"] = fq
+        if fq["kv"]:
+            detail = " · ".join(f"{k}: {len(v)}" for k, v in fq["values"].items()) + f" → {fq['count']} valores de filtro"
+        else:
+            detail = "sin valores: se buscará en todo el corpus"
+        yield _step("facet_filter", label, "done", detail, t0)
+    except Exception as exc:
+        print(f"[aviso] No se pudieron calcular las facetas: {exc}")
+        yield _step("facet_filter", label, "error", str(exc)[:120], t0)
+
+
+def _db_step(question: str, user_id: str, r: dict, ctx: dict, enabled: bool):
+    """Paso de BBDD: busqueda en documentos (filtrada por facetas si las hay). Deja fragmentos en ctx."""
+    sm = r["search_mode"]
+    rerank = " + $rerank" if config.RERANK_ENABLED else ""
+    base = {"hybrid": "$rankFusion($vectorSearch + $search BM25)", "vector": "$vectorSearch", "bm25": "$search (BM25)"}[sm]
+    label = f"BBDD · {base}{rerank}"
+    if not enabled:
+        yield _step("db_search", label, "skipped", "modo grafo")
+        return
+    yield _step("db_search", label, "running")
+    t0 = time.time()
+    try:
+        if ctx.get("facets") is not None:        # modo graph_first
+            docs, warns, info = vector_search.search_filtered(question, user_id, r["top_k"], sm, ctx["facets"])
+            ctx["filter_info"] = info
+        else:
+            docs, warns = vector_search.search(question, user_id, r["top_k"], sm)
+            info = None
+        ctx["docs"] = docs
+        files = sorted({d.get("metadata", {}).get("source", "?") for d in docs})
+        detail = f"{len(docs)} fragmentos · " + (", ".join(files) if files else "sin resultados")
+        if sm == "hybrid" and docs:
+            both = sum(1 for d in docs if len(d["found_by"]) == 2)
+            only_v = sum(1 for d in docs if d["found_by"] == ["vector"])
+            only_b = sum(1 for d in docs if d["found_by"] == ["bm25"])
+            detail += f" · ambos {both} · solo vectorial {only_v} · solo BM25 {only_b}"
+        if info:
+            detail += (f" · filtrado por {info['n_filter']} valores del grafo" if info["filtered"]
+                       else f" · sin filtro (plan B: {info['reason']})")
+        if warns:
+            detail += " · AVISO: " + "; ".join(warns)
+        yield _step("db_search", label, "done", detail, t0)
+    except Exception as exc:
+        print(f"[aviso] No se pudo buscar en documentos: {exc}")
+        yield _step("db_search", label, "error", str(exc)[:120], t0)
+
+
 def answer_stream(question: str, thread_id: str, use_memory: bool = True,
                   user_id: str = memory.DEFAULT_USER_ID):
     """Genera la respuesta emitiendo EVENTOS de cada paso del flujo.
@@ -239,52 +314,23 @@ def answer_stream(question: str, thread_id: str, use_memory: bool = True,
         else:
             yield _step("memory_answer", label, "done", "no basta → buscar en la BBDD", t0, mu)
 
-    # Paso 3: si la memoria no basto, recuperacion (vector y/o grafo) y LLM.
+    # Paso 3: si la memoria no basto, recuperacion y LLM.
+    # Modo graph_first: grafo ($graphLookup) -> facetas -> busqueda hibrida FILTRADA por esas facetas.
+    # Resto de modos: busqueda en documentos y grafo por separado, como en la v2.
     graph_entities: list[dict] = []
     graph_start: list[str] = []
+    ctx = {"docs": [], "entities": [], "start": [], "facets": None, "filter_info": None}
     if answer_text is None:
         r = settings.get()["retrieval"]
         mode = r["mode"]
-        rerank = " + $rerank" if config.RERANK_ENABLED else ""
-        sm = r["search_mode"]
-        label = {"hybrid": "BBDD · $rankFusion($vectorSearch + $search BM25)",
-                 "vector": "BBDD · $vectorSearch", "bm25": "BBDD · $search (BM25)"}[sm] + rerank
-        if mode in ("hybrid", "vector"):
-            yield _step("db_search", label, "running")
-            t0 = time.time()
-            try:
-                docs_ctx, warns = vector_search.search(question, user_id, r["top_k"], sm)
-                files = sorted({d.get("metadata", {}).get("source", "?") for d in docs_ctx})
-                detail = f"{len(docs_ctx)} fragmentos · " + (", ".join(files) if files else "sin resultados")
-                if sm == "hybrid" and docs_ctx:
-                    both = sum(1 for d in docs_ctx if len(d["found_by"]) == 2)
-                    only_v = sum(1 for d in docs_ctx if d["found_by"] == ["vector"])
-                    only_b = sum(1 for d in docs_ctx if d["found_by"] == ["bm25"])
-                    detail += f" · ambos {both} · solo vectorial {only_v} · solo BM25 {only_b}"
-                if warns:
-                    detail += " · AVISO: " + "; ".join(warns)
-                yield _step("db_search", label, "done", detail, t0)
-            except Exception as exc:
-                print(f"[aviso] No se pudo buscar en documentos: {exc}")
-                yield _step("db_search", label, "error", str(exc)[:120], t0)
+        if mode == "graph_first":
+            yield from _graph_step(question, r, ctx, enabled=True)
+            yield from _facet_step(ctx)
+            yield from _db_step(question, user_id, r, ctx, enabled=True)
         else:
-            yield _step("db_search", label, "skipped", "modo grafo")
-
-        glabel = "Grafo · LLM entidades + $graphLookup"
-        if mode in ("hybrid", "graph"):
-            yield _step("graph_search", glabel, "running")
-            t0 = time.time()
-            try:
-                g = graph_store.retrieve(question, r["graph_depth"])
-                graph_entities, graph_start = g["entities"], g["start"]
-                detail = (f"inicio: {', '.join(graph_start)} · {len(graph_entities)} entidades" if graph_start
-                          else "no se reconocieron entidades del grafo")
-                yield _step("graph_search", glabel, "done", detail, t0)
-            except Exception as exc:
-                print(f"[aviso] No se pudo consultar el grafo: {exc}")
-                yield _step("graph_search", glabel, "error", str(exc)[:120], t0)
-        else:
-            yield _step("graph_search", glabel, "skipped", "modo vector")
+            yield from _db_step(question, user_id, r, ctx, enabled=mode in ("hybrid", "vector"))
+            yield from _graph_step(question, r, ctx, enabled=mode in ("hybrid", "graph"))
+        docs_ctx, graph_entities, graph_start = ctx["docs"], ctx["entities"], ctx["start"]
 
         model = settings.llm("chat")["model"]
         yield _step("llm", f"LLM · {model}", "running")
@@ -327,6 +373,8 @@ def answer_stream(question: str, thread_id: str, use_memory: bool = True,
         "documents": len(docs_ctx),
         "tokens": usage_total,
         "graph": graph_view.subgraph_layout(graph_entities, highlight=graph_start),
+        "facet_filter": {"values": (ctx["facets"] or {}).get("values", {}), "kv": (ctx["facets"] or {}).get("kv", []),
+                         **(ctx.get("filter_info") or {})} if ctx.get("facets") is not None else None,
         "sources": sorted({d.get("metadata", {}).get("source", "?") for d in docs_ctx}),
         # Fragmentos recuperados y como se encontraron (para la tabla del panel de flujo).
         "chunks": [{"source": d.get("metadata", {}).get("source", "?"), "page": d.get("metadata", {}).get("page"),

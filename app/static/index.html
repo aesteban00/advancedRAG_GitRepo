@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Motor Cognitivo (KB) · MongoDB Atlas</title>
-  <link rel="stylesheet" href="/static/style.css?v=58" />
+  <link rel="stylesheet" href="/static/style.css?v=59" />
 </head>
 <body>
   <!-- Barra superior (estilo consola Atlas) -->
@@ -279,7 +279,8 @@
               <summary><h2>4. Recuperación</h2></summary>
               <div class="fold-body">
             <h4 class="sub">Qué fuentes de contexto se usan</h4>
-            <label class="chk"><input type="radio" name="mode" value="hybrid" /> Documentos + grafo</label>
+            <label class="chk"><input type="radio" name="mode" value="graph_first" /> Grafo primero: <code>$graphLookup</code> → facetas → búsqueda filtrada (recomendado)</label>
+            <label class="chk"><input type="radio" name="mode" value="hybrid" /> Documentos + grafo (en paralelo)</label>
             <label class="chk"><input type="radio" name="mode" value="vector" /> Solo documentos (fragmentos)</label>
             <label class="chk"><input type="radio" name="mode" value="graph" /> Solo grafo ($graphLookup)</label>
             <h4 class="sub">Cómo se buscan los fragmentos de los documentos</h4>
@@ -309,9 +310,9 @@
     </main>
   </div>
 
-  <script src="/static/graph.js?v=58"></script>
-  <script src="/static/explain.js?v=58"></script>
-  <script src="/static/autoembed.js?v=58"></script>
-  <script src="/static/app.js?v=58"></script>
+  <script src="/static/graph.js?v=59"></script>
+  <script src="/static/explain.js?v=59"></script>
+  <script src="/static/autoembed.js?v=59"></script>
+  <script src="/static/app.js?v=59"></script>
 </body>
 </html>

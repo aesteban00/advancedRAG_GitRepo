@@ -46,19 +46,28 @@ def _visibility_filter(user_id: str) -> dict:
     return {"$or": [{"metadata.visibility": "public"}, {"metadata.owner": user_id}]}
 
 
-def _filter(user_id: str, model: str) -> dict:
-    return {"$and": [_visibility_filter(user_id), {"metadata.model": model}]}
+def _filter(user_id: str, model: str, facets: dict | None = None) -> dict:
+    """Pre-filtro de $vectorSearch: visibilidad + modelo (+ facetas del grafo si las hay: OR entre sus valores)."""
+    conds = [_visibility_filter(user_id), {"metadata.model": model}]
+    if facets and facets.get("kv"):
+        conds.append({config.SEARCH_FACETS_KV: {"$in": facets["kv"]}})
+    return {"$and": conds}
 
 
-def _lexical_stage(query: str, user_id: str, model: str) -> dict:
+def _lexical_stage(query: str, user_id: str, model: str, facets: dict | None = None) -> dict:
     """$search (BM25). `text` se busca con el analizador estandar (terminos exactos) y con el de
     espanol (stemming). Los filtros usan campos `token` del indice, igual que el pre-filtro vectorial."""
     eq = lambda path, value: {"equals": {"path": path, "value": value}}
+    flt = [{"compound": {"should": [eq("metadata.visibility", "public"), eq("metadata.owner", user_id)],
+                         "minimumShouldMatch": 1}},
+           eq("metadata.model", model)]
+    if facets and facets.get("bm25"):
+        # Facetas del grafo: el chunk debe tener ALGUNO de los valores (OR). Es un filtro: no cambia la puntuacion BM25.
+        flt.append({"compound": {"should": [{"in": {"path": f"{config.SEARCH_FACETS}.{name}", "value": vals}}
+                                            for name, vals in facets["bm25"]], "minimumShouldMatch": 1}})
     return {"$search": {"index": config.TEXT_INDEX, "compound": {
         "must": [{"text": {"query": query, "path": ["text", {"value": "text", "multi": "es"}]}}],
-        "filter": [{"compound": {"should": [eq("metadata.visibility", "public"), eq("metadata.owner", user_id)],
-                                 "minimumShouldMatch": 1}},
-                   eq("metadata.model", model)]}}}
+        "filter": flt}}}
 
 
 def _pipeline(vec: dict | None, lex: dict | None, mode: str, pool: int) -> list[dict]:
@@ -105,21 +114,22 @@ def _targets(query: str) -> list[tuple[str, str, callable]]:
 
 
 def build_pipeline(coll_name: str, query: str, user_id: str, top_k: int, mode: str, model: str,
-                   vec_base: dict | None) -> list[dict]:
+                   vec_base: dict | None, facets: dict | None = None) -> list[dict]:
     """Pipeline COMPLETO de busqueda (lo que ejecuta el chat y lo que muestra la pestaña Explicación).
     vec_base: etapa $vectorSearch sin numCandidates/limit/filter (None en modo bm25)."""
     pool = top_k * POOL
     vec = None if (mode == "bm25" or vec_base is None) else {
-        **vec_base, "numCandidates": pool * 20, "limit": pool, "filter": _filter(user_id, model)}
-    lex = None if mode == "vector" else _lexical_stage(query, user_id, model)
+        **vec_base, "numCandidates": pool * 20, "limit": pool, "filter": _filter(user_id, model, facets)}
+    lex = None if mode == "vector" else _lexical_stage(query, user_id, model, facets)
     return _pipeline(vec, lex, mode, pool) + _rerank_stage(query) + [{"$limit": top_k}, _project_stage(coll_name)]
 
 
-def _search_collection(name: str, model: str, vec_fn, query: str, user_id: str, top_k: int, mode: str) -> list[dict]:
+def _search_collection(name: str, model: str, vec_fn, query: str, user_id: str, top_k: int, mode: str,
+                       facets: dict | None = None) -> list[dict]:
     base = None if mode == "bm25" else vec_fn(model)
 
     def run(b):
-        return list(db.coll(name).aggregate(build_pipeline(name, query, user_id, top_k, mode, model, b)))
+        return list(db.coll(name).aggregate(build_pipeline(name, query, user_id, top_k, mode, model, b, facets)))
 
     try:
         docs = run(base)
@@ -130,7 +140,8 @@ def _search_collection(name: str, model: str, vec_fn, query: str, user_id: str, 
     return [_annotate(d, mode) for d in docs]
 
 
-def search(query: str, user_id: str, top_k: int, mode: str | None = None) -> tuple[list[dict], list[str]]:
+def search(query: str, user_id: str, top_k: int, mode: str | None = None,
+           facets: dict | None = None) -> tuple[list[dict], list[str]]:
     """Busca en las 3 colecciones (salta las vacias) y concatena: son espacios vectoriales distintos,
     asi que no se ordenan entre si. Devuelve (resultados, avisos). Si $search/$rankFusion no estan
     disponibles (indice sin crear, cluster antiguo...) se recurre a la busqueda vectorial y se avisa."""
@@ -140,7 +151,7 @@ def search(query: str, user_id: str, top_k: int, mode: str | None = None) -> tup
         try:
             if db.coll(name).estimated_document_count() == 0:
                 continue
-            results += _search_collection(name, model, vec_fn, query, user_id, top_k, mode)
+            results += _search_collection(name, model, vec_fn, query, user_id, top_k, mode, facets)
         except Exception as exc:
             print(f"[aviso] busqueda {mode} en {name}: {exc}")
             if mode == "vector":
@@ -151,6 +162,38 @@ def search(query: str, user_id: str, top_k: int, mode: str | None = None) -> tup
             except Exception as exc2:
                 print(f"[aviso] busqueda vector en {name}: {exc2}")
     return results, warnings
+
+
+def _vector_index_for(coll_name: str, model: str) -> str:
+    return (auto_index_name(model) if coll_name == config.COLL_AUTO
+            else config.VECTOR_INDEX_CONTEXT if coll_name == config.COLL_CONTEXT else config.VECTOR_INDEX_MULTIMODAL)
+
+
+def search_filtered(query: str, user_id: str, top_k: int, mode: str, facets: dict | None) -> tuple[list[dict], list[str], dict]:
+    """Busqueda hibrida FILTRADA por las facetas que dio el grafo. Plan B: si no hay valores de filtro, si los indices
+    no estan listos o si el filtro devuelve menos de FACET_MIN_RESULTS fragmentos, se repite SIN filtro.
+    -> (resultados, avisos, info) con info = {"filtered": bool, "fallback": bool, "reason": str, "n_filter": int}"""
+    import setup_indexes
+    n = len((facets or {}).get("kv", []))
+    info = {"filtered": False, "fallback": False, "reason": "", "n_filter": n}
+
+    def plain(reason):
+        res, warns = search(query, user_id, top_k, mode)
+        return res, warns, {**info, "fallback": True, "reason": reason}
+
+    if not n:
+        return plain("el grafo no aportó valores de filtro")
+    models = settings.get()["embedding"]
+    mod = {config.COLL_AUTO: models["auto_embed"], config.COLL_CONTEXT: models["voyage_context"],
+           config.COLL_MULTIMODAL: models["voyage_multimodal"]}
+    for c, m in mod.items():
+        if db.coll(c).estimated_document_count() and not setup_indexes.facets_ready(c, _vector_index_for(c, m)):
+            return plain(f"los índices de {c} no están listos para filtrar")
+    res, warns = search(query, user_id, top_k, mode, facets)
+    if len(res) < config.FACET_MIN_RESULTS:
+        res, warns = search(query, user_id, top_k, mode)
+        return res, warns, {**info, "fallback": True, "reason": "el filtro devolvió pocos fragmentos"}
+    return res, warns, {**info, "filtered": True}
 
 
 def _repo_items(user_id: str) -> list[dict]:

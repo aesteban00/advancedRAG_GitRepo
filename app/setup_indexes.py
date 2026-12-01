@@ -16,6 +16,9 @@ FILTER_FIELDS = [
     {"type": "filter", "path": "metadata.visibility"},
     {"type": "filter", "path": "metadata.owner"},
     {"type": "filter", "path": "metadata.model"},  # no mezclar vectores de modelos distintos
+    # Facetas dinamicas (v3). Un $vectorSearch exige declarar cada campo filtrable, asi que las facetas se
+    # codifican como un array de strings "clave=valor" en UN solo path. Añadir una faceta nueva NO cambia el indice.
+    {"type": "filter", "path": config.SEARCH_FACETS_KV},
 ]
 
 
@@ -40,19 +43,30 @@ def text_definition() -> dict:
         "text": {"type": "string", "analyzer": "lucene.standard",
                  "multi": {"es": {"type": "string", "analyzer": "lucene.spanish"}}},
         "metadata": {"type": "document", "fields": {
-            "visibility": {"type": "token"}, "owner": {"type": "token"}, "model": {"type": "token"}}}}}}
+            "visibility": {"type": "token"}, "owner": {"type": "token"}, "model": {"type": "token"}}},
+        # Facetas dinamicas (v3): cualquier subcampo nuevo de search_facets se indexa SOLO, sin tocar el indice.
+        # El typeSet decide con que tipos se indexa dinamicamente: token (filtro exacto), number, boolean, date.
+        config.SEARCH_FACETS: {"type": "document", "dynamic": {"typeSet": "filterFields"}}}},
+        "typeSets": [{"name": "filterFields",
+                      "types": [{"type": "token"}, {"type": "number"}, {"type": "boolean"}, {"type": "date"}]}]}
 
 
 def auto_index_name(model: str) -> str:
     return config.AUTO_INDEX_PREFIX + model
 
 
+def _only_filters_differ(old: dict, new: dict) -> bool:
+    """En un indice autoEmbed solo se pueden añadir/quitar campos 'filter'; type y modality no se editan."""
+    strip = lambda d: [f for f in d.get("fields", []) if f.get("type") != "filter"]
+    return strip(old or {}) == strip(new)
+
+
 def _create_if_missing(coll, name: str, definition: dict, editable: bool = True, index_type: str = "vectorSearch") -> None:
-    """Idempotente. Los indices autoEmbed no se pueden editar (editable=False)."""
+    """Idempotente. Un indice autoEmbed (editable=False) solo se actualiza si cambian sus campos filter."""
     existing = {i.get("name"): i for i in coll.list_search_indexes()}
     if name in existing:
         if existing[name].get("latestDefinition") != definition:
-            if editable:
+            if editable or _only_filters_differ(existing[name].get("latestDefinition"), definition):
                 coll.update_search_index(name, definition)
                 print(f"[setup] indice '{name}' actualizado.")
             else:
@@ -62,6 +76,35 @@ def _create_if_missing(coll, name: str, definition: dict, editable: bool = True,
         return
     coll.create_search_index({"name": name, "type": index_type, "definition": definition})
     print(f"[setup] indice '{name}' creado.")
+
+
+def facets_ready(coll_name: str, vector_index: str) -> bool:
+    """¿Se puede filtrar por facetas en esta coleccion? Los dos indices (vectorial y BM25) deben estar READY
+    y su definicion incluir el campo de facetas (si siguen reconstruyendose, un filtro fallaria)."""
+    try:
+        idx = {i.get("name"): i for i in db.coll(coll_name).list_search_indexes()}
+        v, t = idx.get(vector_index), idx.get(config.TEXT_INDEX)
+        if not v or not t:
+            return False
+        vf = any(f.get("path") == config.SEARCH_FACETS_KV for f in (v.get("latestDefinition") or {}).get("fields", []))
+        tf = config.SEARCH_FACETS in ((t.get("latestDefinition") or {}).get("mappings", {}).get("fields", {}))
+        return bool(vf and tf and v.get("status") == "READY" and t.get("status") == "READY"
+                    and v.get("queryable") and t.get("queryable"))
+    except Exception:
+        return False
+
+
+def await_indexes(timeout: int = 600, poll: int = 10) -> dict:
+    """Espera a que todos los indices de busqueda esten READY (tras reconstruirse). -> {nombre: estado}."""
+    import time
+    end = time.time() + timeout
+    while True:
+        st = {f"{c}/{i.get('name')}": i.get("status")
+              for c in (config.COLL_AUTO, config.COLL_CONTEXT, config.COLL_MULTIMODAL)
+              for i in db.coll(c).list_search_indexes()}
+        if all(s == "READY" for s in st.values()) or time.time() > end:
+            return st
+        time.sleep(poll)
 
 
 def _ensure_collection(database, name: str) -> None:

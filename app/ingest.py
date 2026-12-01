@@ -13,6 +13,7 @@ from __future__ import annotations
 import config
 import db
 import embeddings
+import facets
 import graph_store
 import loaders
 import settings
@@ -75,6 +76,14 @@ def ingest_file(filename: str, data: bytes, user_id: str, visibility: str,
                 source, "Document", f"{source_type}:{source}", {"strategy": strategy, "pages": len(pages)})])
         except Exception as exc:
             warnings.append(f"Grafo no construido: {exc}")
+
+    # Facetas (v3): valores derivados del grafo que se guardan en los metadatos de los chunks de esta fuente.
+    # No toca ningun indice (ver facets.py).
+    try:
+        fres = facets.write_for_source(source, source_type)
+        log(f"  Facetas: {', '.join(fres['facets']) or 'ninguna'} → {fres['chunks']} chunks")
+    except Exception as exc:
+        warnings.append(f"Facetas no calculadas: {exc}")
 
     return {"source": source, "strategy": strategy, "model": model,
             "chunks": len(docs), "entities": entities, "warnings": warnings}
