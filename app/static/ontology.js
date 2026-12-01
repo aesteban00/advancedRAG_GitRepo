@@ -120,10 +120,14 @@ document.getElementById("ot-activate").addEventListener("click", async () => {
     await loadOntology(); otMsg("Versión activada. Valida el grafo para ver si algo existente no encaja.");
   } catch (e) { otMsg(e.message, true); }
 });
+let OT_SCHEMA = "";
 document.getElementById("ot-schema").addEventListener("click", async () => {
   try {
     const s = await otCall("/ontology/json-schema?id=" + encodeURIComponent(document.getElementById("ot-version").value));
-    document.getElementById("ot-schema-out").textContent = JSON.stringify(s, null, 2);
+    OT_SCHEMA = JSON.stringify(s.validator, null, 2);
+    document.getElementById("ot-schema-out").textContent = OT_SCHEMA;
+    document.getElementById("ot-schema-where").innerHTML = `Pégalo en Compass: base <b>${otEsc(s.database)}</b> → colección <b>${otEsc(s.collection)}</b> → pestaña <b>Validation</b>.`;
+    return OT_SCHEMA;
   } catch (e) { otMsg(e.message, true); }
 });
 
@@ -180,3 +184,12 @@ document.getElementById("ot-valid").addEventListener("click", async (e) => {
   } catch (err) { otMsg(err.message, true); }
 });
 document.getElementById("ot-validate").addEventListener("click", otValidate);
+
+// Copia el $jsonSchema (envuelto en {"$jsonSchema": ...}, listo para la pestaña Validation de Compass).
+document.getElementById("ot-schema-copy").addEventListener("click", async () => {
+  try {
+    if (!OT_SCHEMA) document.getElementById("ot-schema").click(), await new Promise((r) => setTimeout(r, 600));
+    await navigator.clipboard.writeText(OT_SCHEMA);
+    otMsg("$jsonSchema copiado al portapapeles.");
+  } catch (e) { otMsg("No se pudo copiar: " + e.message, true); }
+});

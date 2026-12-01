@@ -193,7 +193,9 @@ def activate_ontology(req: ActivateRequest, x_admin_token: str | None = Header(N
 def ontology_json_schema(id: str = ""):
     try:
         o = ontology.get_version(id) if id else ontology.get_active()
-        return ontology.to_json_schema(o)
+        # "validator" es EXACTAMENTE lo que se pega en Compass (Validation); tambien se indica donde.
+        return {"database": config.MONGODB_DB, "collection": config.COLL_GRAPH,
+                "validator": {"$jsonSchema": ontology.to_json_schema(o)}}
     except Exception as exc:
         raise _http_error(exc)
 

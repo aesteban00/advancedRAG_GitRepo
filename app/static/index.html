@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Motor Cognitivo (KB) · MongoDB Atlas</title>
-  <link rel="stylesheet" href="/static/style.css?v=65" />
+  <link rel="stylesheet" href="/static/style.css?v=66" />
 </head>
 <body>
   <!-- Barra superior (estilo consola Atlas) -->
@@ -214,7 +214,9 @@
         <section class="card"><details class="fold"><summary><h2>Validación del grafo</h2></summary><div class="fold-body">
           <button type="button" id="ot-validate" class="btn primary">Validar grafo actual</button><div id="ot-valid"></div></div></details></section>
         <section class="card"><details class="fold"><summary><h2>$jsonSchema generado</h2></summary><div class="fold-body">
-          <pre id="ot-schema-out" class="ot-pre">Pulsa «Ver $jsonSchema».</pre></div></details></section>
+          <p id="ot-schema-where" class="status">Para validarlo en Compass: <b>colección <code>knowledge_graph</code></b> de la base de esta rama → pestaña <b>Validation</b>.</p>
+          <button type="button" id="ot-schema-copy" class="btn primary">Copiar para Compass</button>
+          <pre id="ot-schema-out" class="ot-pre">Pulsa «Ver $jsonSchema» o «Copiar para Compass».</pre></div></details></section>
         </div>
       </section>
 
@@ -370,11 +372,11 @@
     </main>
   </div>
 
-  <script src="/static/graph.js?v=65"></script>
-  <script src="/static/explain.js?v=65"></script>
-  <script src="/static/ontology.js?v=65"></script>
-  <script src="/static/facets.js?v=65"></script>
-  <script src="/static/autoembed.js?v=65"></script>
-  <script src="/static/app.js?v=65"></script>
+  <script src="/static/graph.js?v=66"></script>
+  <script src="/static/explain.js?v=66"></script>
+  <script src="/static/ontology.js?v=66"></script>
+  <script src="/static/facets.js?v=66"></script>
+  <script src="/static/autoembed.js?v=66"></script>
+  <script src="/static/app.js?v=66"></script>
 </body>
 </html>
