@@ -40,7 +40,9 @@ function otRender() {
   ["ot-save", "ot-activate"].forEach((i) => (document.getElementById(i).disabled = !admin));
   document.getElementById("ot-admin-note").hidden = admin;
   const c = OT_META.counts;
-  document.getElementById("ot-count").textContent = `${c.entities} entidades en el grafo`;
+  const active = OT_META.active.version;
+  document.getElementById("ot-count").innerHTML = `${c.entities} entidades · ` + (OT.version === active
+    ? `<b>v${active} es la ACTIVA</b>` : `<b style="color:#c0392b">v${OT.version} es solo un borrador: la activa es v${active}. Pulsa «Activar» para aplicarla.</b>`);
 
   const inp = (k, v, ph = "", w = "") => `<input data-k="${k}" value="${otEsc(v)}" placeholder="${ph}" ${w} ${admin ? "" : "disabled"}>`;
   const del = (k) => (admin ? `<button type="button" class="btn" data-del="${k}" title="Quitar">×</button>` : "");
@@ -138,8 +140,10 @@ async function otValidate() {
   try {
     const r = await otCall("/ontology/validate");
     const admin = isAdmin();
-    const bulk = admin && r.summary.sin_taxon ? `<p><button type="button" class="btn primary" id="ot-defaults">Asignar el taxón por defecto de cada tipo a las ${r.summary.sin_taxon} entidades sin taxón</button>
-      <span class="status">Usa los valores guardados en la versión ACTIVA: guarda y activa antes tus cambios.</span></p>` : "";
+    const act = OT_META ? OT_META.active.version : "?";
+    const bulk0 = `<p class="status">Se valida contra la ontología <b>ACTIVA (v${act})</b>, no contra el borrador que estás editando.</p>`;
+    const bulk = bulk0 + (admin && r.summary.sin_taxon ? `<p><button type="button" class="btn primary" id="ot-defaults">Asignar el taxón por defecto de cada tipo a las ${r.summary.sin_taxon} entidades sin taxón</button>
+      <span class="status">Usa los valores de la versión ACTIVA: guarda y activa antes tus cambios.</span></p>` : "");
     document.getElementById("ot-valid").innerHTML = bulk + (r.valid ? "<p class='status'>El grafo cumple la ontología activa.</p>" : "") +
       Object.entries(r.summary).map(([k, n]) => `<div class="ot-rule ${n ? "bad" : "ok"}"><b>${n}</b> ${OT_RULES[k] || k}
         ${(r.samples[k] || []).map((s) => `<div class="ot-sample"><code>${otEsc(JSON.stringify(s))}</code>${admin ? otFixButtons(k, s) : ""}</div>`).join("")}</div>`).join("");
