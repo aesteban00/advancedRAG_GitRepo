@@ -138,7 +138,9 @@ async function otValidate() {
   try {
     const r = await otCall("/ontology/validate");
     const admin = isAdmin();
-    document.getElementById("ot-valid").innerHTML = (r.valid ? "<p class='status'>El grafo cumple la ontología activa.</p>" : "") +
+    const bulk = admin && r.summary.sin_taxon ? `<p><button type="button" class="btn primary" id="ot-defaults">Asignar el taxón por defecto de cada tipo a las ${r.summary.sin_taxon} entidades sin taxón</button>
+      <span class="status">Usa los valores guardados en la versión ACTIVA: guarda y activa antes tus cambios.</span></p>` : "";
+    document.getElementById("ot-valid").innerHTML = bulk + (r.valid ? "<p class='status'>El grafo cumple la ontología activa.</p>" : "") +
       Object.entries(r.summary).map(([k, n]) => `<div class="ot-rule ${n ? "bad" : "ok"}"><b>${n}</b> ${OT_RULES[k] || k}
         ${(r.samples[k] || []).map((s) => `<div class="ot-sample"><code>${otEsc(JSON.stringify(s))}</code>${admin ? otFixButtons(k, s) : ""}</div>`).join("")}</div>`).join("");
   } catch (e) { otMsg(e.message, true); }
@@ -154,6 +156,14 @@ function otFixButtons(rule, s) {
   return out.join(" ");
 }
 document.getElementById("ot-valid").addEventListener("click", async (e) => {
+  if (e.target.id === "ot-defaults") {
+    try {
+      const r = await otCall("/ontology/default-taxons", { method: "POST", headers: otHeaders(), body: JSON.stringify({ id: "", user_id: currentUser() }) });
+      otMsg("Taxones asignados: " + (Object.entries(r.updated).map(([k, v]) => `${k} ${v}`).join(", ") || "ninguno (¿activaste la versión con el taxón por defecto?)"));
+      otValidate(); loadOntology(document.getElementById("ot-version").value);
+    } catch (err) { otMsg(err.message, true); }
+    return;
+  }
   if (!e.target.dataset.fix) return;
   const fix = JSON.parse(e.target.dataset.fix);
   if (fix.type === "?") { fix.type = prompt("Nuevo tipo (debe existir en la ontología):"); if (!fix.type) return; }

@@ -226,6 +226,13 @@ class FixesRequest(BaseModel):
     user_id: str = "demo-user"
 
 
+@app.post("/ontology/default-taxons")
+def ontology_default_taxons(req: ActivateRequest, x_admin_token: str | None = Header(None)):
+    """Pone el taxon por defecto de cada tipo a las entidades existentes que no tienen taxon."""
+    _require_admin(req.user_id, x_admin_token)
+    return {"updated": ontology.apply_default_taxons(actor=req.user_id)}
+
+
 @app.post("/ontology/fixes")
 def ontology_fixes(req: FixesRequest, x_admin_token: str | None = Header(None)):
     """Reparaciones explicitas (cambiar tipo, asignar taxon, quitar relacion, borrar entidad). Auditadas."""

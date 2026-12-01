@@ -343,15 +343,35 @@ def validation_report(o: Ontology, limit: int = 20) -> dict:
 
     # 6) sin taxon (solo si hay taxonomia y el tipo no tiene taxon por defecto)
     if o.taxonomy:
-        no_default = [t.name for t in o.entity_types if not t.taxon]
-        n, s = _count_and_sample(coll, [{"$match": {"type": {"$in": no_default}, "taxon": {"$exists": False}}},
-                                        {"$project": {"type": 1}}], limit)
+        # Toda entidad sin taxon cuenta (aunque su tipo tenga taxon por defecto: ese solo se aplica a las NUEVAS;
+        # las existentes se corrigen con apply_default_taxons).
+        n, s = _count_and_sample(coll, [{"$match": {"taxon": {"$in": [None, ""]}}}, {"$project": {"type": 1}}], limit)
     else:
         n, s = 0, []
     summary["sin_taxon"], samples["sin_taxon"] = n, [{"id": x["_id"], "type": x.get("type")} for x in s]
 
     return {"summary": summary, "samples": samples, "valid": all(v == 0 for v in summary.values()),
             "total_entities": coll.estimated_document_count()}
+
+
+def apply_default_taxons(actor: str = "admin") -> dict:
+    """Asigna a las entidades SIN taxon el taxon por defecto de su tipo (ontologia activa). Una sola update_many por tipo.
+    El taxon por defecto solo se aplica al crear entidades: las que ya existian hay que ponerlas al dia con esto."""
+    o = get_active(use_cache=False)
+    coll = db.coll(config.COLL_GRAPH)
+    valid = {n.path for n in o.taxonomy}
+    done = {}
+    for t in o.entity_types:
+        if t.taxon and t.taxon in valid:
+            r = coll.update_many({"type": t.name, "taxon": {"$in": [None, ""]}}, {"$set": {"taxon": t.taxon}})
+            if r.modified_count:
+                done[t.name] = r.modified_count
+    try:
+        db.coll(config.COLL_AUDIT).insert_one({"at": datetime.now(timezone.utc), "actor": actor, "admin": True,
+                                               "kind": "ontology_default_taxons", "results": done})
+    except Exception as exc:
+        print(f"[aviso] auditoria de taxones: {exc}")
+    return done
 
 
 # ------------------------- Reparaciones (siempre explicitas) -------------------------
