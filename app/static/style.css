@@ -603,3 +603,13 @@ body.ontology-active .sidebar { display: none; }
 .cf-chip small { color: var(--muted); }
 .cf-chip.on { background: var(--green); border-color: var(--green); color: #fff; }
 .cf-chip.on small { color: #dff5e6; }
+
+.cf-dd { border: 1px solid var(--border); border-radius: 10px; margin-bottom: 6px; background: #fff; }
+.cf-dd > summary { cursor: pointer; padding: 6px 10px; }
+.cf-dd small { color: var(--muted); }
+.cf-sel { color: var(--green-dark); }
+.cf-menu { padding: 4px 10px 8px; }
+.cf-find { width: 100%; box-sizing: border-box; margin-bottom: 4px; }
+.cf-list { max-height: 180px; overflow-y: auto; }
+.cf-opt { display: block; padding: 2px 0; font-size: 0.84rem; cursor: pointer; }
+.cf-opt[hidden] { display: none; }

@@ -206,7 +206,7 @@ def clear_facet(facet_id: str) -> int:
 
 
 # ------------------------- Facetas ELEGIDAS por el usuario en el chat -------------------------
-def values_for_user(user_id: str, limit: int = 40) -> dict:
+def values_for_user(user_id: str, limit: int = 1000) -> dict:
     """Valores disponibles por faceta activa (con cuantos trozos los tienen), solo de lo que ese usuario puede ver.
     Se leen de search_facets: una sola agregacion por coleccion, sin tocar ningun indice."""
     defs = {d.id: d for d in get_defs(enabled_only=True) if d.bm25}

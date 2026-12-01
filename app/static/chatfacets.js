@@ -17,8 +17,15 @@ function cfRender() {
   const body = document.getElementById("cf-body");
   const keys = Object.keys(CF);
   if (!keys.length) { body.innerHTML = '<span class="status">Sin facetas con datos: ingesta algo y pulsa «Recalcular» en Configuración.</span>'; return; }
-  body.innerHTML = keys.map((k) => `<div class="cf-group"><b>${cfEsc(CF[k].label)}</b>
-    <div class="cf-chips">${CF[k].values.map((v) => `<button type="button" class="cf-chip ${CF_SEL[k]?.has(v.value) ? "on" : ""}" data-f="${cfEsc(k)}" data-v="${cfEsc(v.value)}">${cfEsc(v.value)} <small>${v.chunks}</small></button>`).join("")}</div></div>`).join("");
+  // Un desplegable por faceta con TODOS sus valores (casillas). Se conserva cuales estaban abiertos.
+  const open = new Set([...body.querySelectorAll("details[open]")].map((d) => d.dataset.f));
+  body.innerHTML = keys.map((k) => {
+    const sel = CF_SEL[k]?.size || 0, vals = CF[k].values;
+    return `<details class="cf-dd" data-f="${cfEsc(k)}" ${open.has(k) ? "open" : ""}>
+      <summary>${cfEsc(CF[k].label)} <small>${vals.length} valores</small>${sel ? ` <b class="cf-sel">${sel} elegidos</b>` : ""}</summary>
+      <div class="cf-menu">${vals.length > 10 ? `<input type="search" class="cf-find" placeholder="buscar valor…" data-f="${cfEsc(k)}">` : ""}
+        <div class="cf-list">${vals.map((v) => `<label class="cf-opt"><input type="checkbox" data-f="${cfEsc(k)}" data-v="${cfEsc(v.value)}" ${CF_SEL[k]?.has(v.value) ? "checked" : ""}> ${cfEsc(v.value)} <small>${v.chunks}</small></label>`).join("")}</div></div></details>`;
+  }).join("");
 }
 async function loadChatFacets() {
   try {
@@ -29,11 +36,17 @@ async function loadChatFacets() {
   Object.keys(CF_SEL).forEach((k) => { if (!CF[k]) delete CF_SEL[k]; });
   cfRender();
 }
-document.getElementById("cf-body").addEventListener("click", (e) => {
-  const b = e.target.closest(".cf-chip");
-  if (!b) return;
-  const s = (CF_SEL[b.dataset.f] ||= new Set());
-  s.has(b.dataset.v) ? s.delete(b.dataset.v) : s.add(b.dataset.v);
+document.getElementById("cf-body").addEventListener("change", (e) => {
+  const c = e.target;
+  if (c.type !== "checkbox") return;
+  const s = (CF_SEL[c.dataset.f] ||= new Set());
+  c.checked ? s.add(c.dataset.v) : s.delete(c.dataset.v);
   cfRender();
+});
+// Buscador dentro del desplegable: oculta los valores que no coinciden (sin repintar, para no perder el foco).
+document.getElementById("cf-body").addEventListener("input", (e) => {
+  if (!e.target.classList.contains("cf-find")) return;
+  const q = e.target.value.toLowerCase();
+  e.target.parentElement.querySelectorAll(".cf-opt").forEach((l) => (l.hidden = !l.textContent.toLowerCase().includes(q)));
 });
 document.getElementById("cf-clear").addEventListener("click", () => { Object.keys(CF_SEL).forEach((k) => delete CF_SEL[k]); cfRender(); });
