@@ -31,7 +31,9 @@ import time
 from datetime import datetime, timezone
 
 import db
+import facets
 import jobs
+import ontology
 import prompts
 import removal
 import github_ingest
@@ -124,6 +126,180 @@ def users():
 def chat_prompt():
     """Prompts del LLM de chat (para el pop-up de Configuracion)."""
     return prompts.prompt_view()
+
+
+# ====================== Ontologia, validacion del grafo y facetas (v3) ======================
+def _require_admin(user_id: str, token: str | None) -> None:
+    """Editar la ontologia o las facetas cambia como se construye y se filtra el conocimiento: solo el administrador."""
+    if not _actor(user_id, token):
+        raise HTTPException(403, "Solo el administrador puede hacerlo.")
+
+
+def _graph_counts() -> dict:
+    g = db.coll(config.COLL_GRAPH)
+    return {"types": {r["_id"]: r["n"] for r in g.aggregate([{"$group": {"_id": "$type", "n": {"$sum": 1}}}])},
+            "taxons": {(r["_id"] or "(sin taxon)"): r["n"] for r in g.aggregate([{"$group": {"_id": "$taxon", "n": {"$sum": 1}}}])},
+            "relations": {r["_id"]: r["n"] for r in g.aggregate([
+                {"$unwind": {"path": "$relationships.types", "preserveNullAndEmptyArrays": False}},
+                {"$group": {"_id": "$relationships.types", "n": {"$sum": 1}}}])},
+            "entities": g.estimated_document_count()}
+
+
+@app.get("/ontology")
+def get_ontology():
+    try:
+        o = ontology.get_active(use_cache=False)
+        return {"active": o.model_dump(), "versions": ontology.list_versions(o.name), "counts": _graph_counts()}
+    except Exception as exc:
+        raise _http_error(exc)
+
+
+@app.get("/ontology/version")
+def get_ontology_version(id: str):
+    try:
+        return ontology.get_version(id).model_dump()
+    except Exception as exc:
+        raise _http_error(exc)
+
+
+@app.post("/ontology/draft")
+def save_ontology_draft(o: ontology.Ontology, user_id: str = "demo-user", x_admin_token: str | None = Header(None)):
+    """Guarda una version en borrador. Pydantic valida el contenido (422 con el campo que falla)."""
+    _require_admin(user_id, x_admin_token)
+    try:
+        return {"id": ontology.save_draft(o)}
+    except Exception as exc:
+        raise _http_error(exc)
+
+
+class ActivateRequest(BaseModel):
+    id: str
+    user_id: str = "demo-user"
+
+
+@app.post("/ontology/activate")
+def activate_ontology(req: ActivateRequest, x_admin_token: str | None = Header(None)):
+    """Activa una version: la anterior pasa a 'archived' (transaccion) y su $jsonSchema se aplica al grafo (collMod)."""
+    _require_admin(req.user_id, x_admin_token)
+    try:
+        res = ontology.activate(req.id)
+        graph_store.reset_store()
+        return {"ok": True, **res}
+    except Exception as exc:
+        raise _http_error(exc)
+
+
+@app.get("/ontology/json-schema")
+def ontology_json_schema(id: str = ""):
+    try:
+        o = ontology.get_version(id) if id else ontology.get_active()
+        return ontology.to_json_schema(o)
+    except Exception as exc:
+        raise _http_error(exc)
+
+
+@app.get("/ontology/validate")
+def validate_graph():
+    """Informe de validacion del grafo contra la ontologia ACTIVA (agregaciones dentro de MongoDB)."""
+    try:
+        return ontology.validation_report(ontology.get_active(use_cache=False))
+    except Exception as exc:
+        raise _http_error(exc)
+
+
+@app.post("/ontology/preview")
+def preview_ontology(o: ontology.Ontology):
+    """Antes de activar: que cambia respecto a la activa y cuantas entidades actuales dejarian de ser validas."""
+    try:
+        cur = ontology.get_active(use_cache=False)
+        diff = lambda a, b: {"added": sorted(set(b) - set(a)), "removed": sorted(set(a) - set(b))}
+        return {"diff": {"entity_types": diff([t.name for t in cur.entity_types], [t.name for t in o.entity_types]),
+                         "relation_types": diff([r.name for r in cur.relation_types], [r.name for r in o.relation_types]),
+                         "taxonomy": diff([n.path for n in cur.taxonomy], [n.path for n in o.taxonomy])},
+                "report": ontology.validation_report(o)}
+    except Exception as exc:
+        raise _http_error(exc)
+
+
+class FixesRequest(BaseModel):
+    fixes: list[dict]
+    user_id: str = "demo-user"
+
+
+@app.post("/ontology/fixes")
+def ontology_fixes(req: FixesRequest, x_admin_token: str | None = Header(None)):
+    """Reparaciones explicitas (cambiar tipo, asignar taxon, quitar relacion, borrar entidad). Auditadas."""
+    _require_admin(req.user_id, x_admin_token)
+    if not 1 <= len(req.fixes) <= 200:
+        raise HTTPException(400, "Indica entre 1 y 200 reparaciones.")
+    return {"results": ontology.apply_fixes(req.fixes, actor=req.user_id)}
+
+
+def _facet_usage(fid: str) -> int:
+    return sum(db.coll(n).count_documents({f"{config.SEARCH_FACETS}.{fid}": {"$exists": True}}) for n in facets.CHUNK_COLLECTIONS)
+
+
+@app.get("/facets")
+def list_facets():
+    """Definiciones de facetas y cuantos chunks tienen cada una. Cambiarlas NO toca ningun indice."""
+    try:
+        return {"facets": [{**d.model_dump(), "chunks": _facet_usage(d.id)} for d in facets.get_defs()],
+                "kinds": ["entity_ids", "entity_types", "taxon", "repo", "metadata", "constant"]}
+    except Exception as exc:
+        raise _http_error(exc)
+
+
+class FacetRequest(BaseModel):
+    facet: facets.FacetDef
+    user_id: str = "demo-user"
+
+
+@app.post("/facets")
+def save_facet(req: FacetRequest, x_admin_token: str | None = Header(None)):
+    _require_admin(req.user_id, x_admin_token)
+    facets.save_def(req.facet)          # solo escribe la definicion; los chunks se actualizan con 'Recalcular'
+    return list_facets()
+
+
+class ToggleRequest(BaseModel):
+    id: str
+    enabled: bool
+    user_id: str = "demo-user"
+
+
+@app.post("/facets/toggle")
+def toggle_facet(req: ToggleRequest, x_admin_token: str | None = Header(None)):
+    _require_admin(req.user_id, x_admin_token)
+    d = next((x for x in facets.get_defs() if x.id == req.id), None)
+    if not d:
+        raise HTTPException(404, "Faceta no encontrada.")
+    facets.save_def(d.model_copy(update={"enabled": req.enabled}))
+    return list_facets()
+
+
+@app.post("/facets/backfill")
+def facets_backfill(user_id: str = "demo-user", x_admin_token: str | None = Header(None)):
+    _require_admin(user_id, x_admin_token)
+    return {"job_id": jobs.start("facets", jobs.run_facets_backfill)}
+
+
+@app.delete("/facets/{facet_id}")
+def delete_facet(facet_id: str, user_id: str = "demo-user", x_admin_token: str | None = Header(None)):
+    _require_admin(user_id, x_admin_token)
+    facets.delete_def(facet_id)
+    return {"job_id": jobs.start("facets", jobs.run_facets_clear, facet_id)}
+
+
+@app.get("/facets/preview")
+def preview_facets(source: str, source_type: str = "file"):
+    """Facetas que se calcularian para una fuente, sin escribir nada."""
+    try:
+        defs = facets.get_defs(enabled_only=True)
+        calc = facets.compute_for_source(source, source_type, defs)
+        bm, kv = facets.split_by_index(calc, defs)
+        return {"search_facets": bm, "search_facets_kv": kv}
+    except Exception as exc:
+        raise _http_error(exc)
 
 
 @app.get("/explain")

@@ -65,6 +65,21 @@ def get(jid: str) -> dict | None:
 
 
 # ---- Trabajos concretos ----
+def run_facets_backfill(log=None) -> dict:
+    import facets
+    return facets.backfill(log=log)
+
+
+def run_facets_clear(facet_id: str, log=None) -> dict:
+    import facets
+    log = log or (lambda m: None)
+    log(f"Quitando la faceta «{facet_id}» de todos los chunks…")
+    n = facets.clear_facet(facet_id)
+    log(f"  {n} chunks actualizados (sin tocar ningun indice)")
+    return {"chunks": n}
+
+
+
 def run_files(items: list[tuple[str, bytes]], user_id: str, visibility: str, log=None) -> dict:
     log = log or (lambda m: None)
     results, errors = [], []

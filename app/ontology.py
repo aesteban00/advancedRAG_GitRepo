@@ -277,12 +277,13 @@ def _edges_pipeline() -> list[dict]:
         {"$match": {"relationships.target_ids.0": {"$exists": True}}},
         {"$project": {"type": 1, "edges": {"$map": {
             "input": {"$range": [0, {"$size": "$relationships.target_ids"}]}, "as": "i",
-            "in": {"to": {"$arrayElemAt": ["$relationships.target_ids", "$$i"]},
+            "in": {"i": "$$i", "to": {"$arrayElemAt": ["$relationships.target_ids", "$$i"]},
                    "rel": {"$arrayElemAt": [{"$ifNull": ["$relationships.types", []]}, "$$i"]}}}}}},
         {"$unwind": "$edges"},
         {"$lookup": {"from": config.COLL_GRAPH, "localField": "edges.to", "foreignField": "_id", "as": "dst",
                      "pipeline": [{"$project": {"type": 1}}]}},
-        {"$project": {"src": "$type", "rel": "$edges.rel", "to": "$edges.to", "dst": {"$arrayElemAt": ["$dst.type", 0]}}},
+        {"$project": {"src": "$type", "idx": "$edges.i", "rel": "$edges.rel", "to": "$edges.to",
+                      "dst": {"$arrayElemAt": ["$dst.type", 0]}}},
     ]
 
 
@@ -302,10 +303,9 @@ def validation_report(o: Ontology, limit: int = 20) -> dict:
     summary["tipo_desconocido"], samples["tipo_desconocido"] = n, [{"id": x["_id"], "type": x.get("type")} for x in s]
 
     # 2) relaciones con tipo desconocido
-    n, s = _count_and_sample(coll, [{"$match": {"relationships.types": {"$elemMatch": {"$nin": rels}}}},
-                                    {"$project": {"relationships.types": 1}}], limit)
+    n, s = _count_and_sample(coll, _edges_pipeline() + [{"$match": {"rel": {"$nin": rels}}}], limit)
     summary["relacion_desconocida"] = n
-    samples["relacion_desconocida"] = [{"id": x["_id"], "types": sorted({t for t in x["relationships"]["types"] if t not in rels})} for x in s]
+    samples["relacion_desconocida"] = [{"id": x["_id"], "rel": x["rel"], "to": x["to"], "index": x["idx"]} for x in s]
 
     # 3) dominio / rango (solo relaciones conocidas y destinos que existen)
     rules = []
@@ -322,12 +322,13 @@ def validation_report(o: Ontology, limit: int = 20) -> dict:
     else:
         n, s = 0, []
     summary["dominio_rango"] = n
-    samples["dominio_rango"] = [{"id": x["_id"], "rel": x["rel"], "to": x["to"], "src": x["src"], "dst": x["dst"]} for x in s]
+    samples["dominio_rango"] = [{"id": x["_id"], "rel": x["rel"], "to": x["to"], "src": x["src"], "dst": x["dst"],
+                                 "index": x["idx"]} for x in s]
 
     # 4) aristas colgantes (el destino no existe como entidad)
     n, s = _count_and_sample(coll, _edges_pipeline() + [{"$match": {"dst": None}}], limit)
     summary["destino_inexistente"] = n
-    samples["destino_inexistente"] = [{"id": x["_id"], "rel": x["rel"], "to": x["to"]} for x in s]
+    samples["destino_inexistente"] = [{"id": x["_id"], "rel": x["rel"], "to": x["to"], "index": x["idx"]} for x in s]
 
     # 5) atributos obligatorios ausentes
     miss_n, miss_s = 0, []
