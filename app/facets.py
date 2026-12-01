@@ -205,6 +205,42 @@ def clear_facet(facet_id: str) -> int:
     return n
 
 
+# ------------------------- Facetas ELEGIDAS por el usuario en el chat -------------------------
+def values_for_user(user_id: str, limit: int = 40) -> dict:
+    """Valores disponibles por faceta activa (con cuantos trozos los tienen), solo de lo que ese usuario puede ver.
+    Se leen de search_facets: una sola agregacion por coleccion, sin tocar ningun indice."""
+    defs = {d.id: d for d in get_defs(enabled_only=True) if d.bm25}
+    counts: dict[str, dict] = {k: {} for k in defs}
+    vis = {"$or": [{"metadata.visibility": "public"}, {"metadata.owner": user_id}]}
+    for cname in CHUNK_COLLECTIONS:
+        pipe = [{"$match": {"$and": [vis, {config.SEARCH_FACETS: {"$exists": True}}]}},
+                {"$project": {"f": {"$objectToArray": f"${config.SEARCH_FACETS}"}}}, {"$unwind": "$f"},
+                {"$match": {"f.k": {"$in": list(defs)}}},
+                {"$unwind": {"path": "$f.v", "preserveNullAndEmptyArrays": True}},   # valor simple o lista
+                {"$group": {"_id": {"k": "$f.k", "v": "$f.v"}, "n": {"$sum": 1}}}]
+        for r in db.coll(cname).aggregate(pipe):
+            v = r["_id"].get("v")
+            if v is not None and v != "":
+                counts[r["_id"]["k"]][v] = counts[r["_id"]["k"]].get(v, 0) + r["n"]
+    return {k: {"label": defs[k].label or k,
+                "values": [{"value": v, "chunks": n} for v, n in sorted(c.items(), key=lambda x: (-x[1], str(x[0])))[:limit]]}
+            for k, c in counts.items() if c}
+
+
+def manual_filter(selected: dict, defs: list[FacetDef] | None = None) -> dict | None:
+    """Filtro elegido por el usuario: {faceta: [valores]}. OR entre los valores de una faceta y AND entre facetas
+    (cada faceta elegida restringe). Devuelve el mismo formato que query_filter, o None si no hay seleccion."""
+    defs = {d.id: d for d in (defs if defs is not None else get_defs(enabled_only=True))}
+    values = {k: [v for v in (vals if isinstance(vals, list) else [vals]) if v not in (None, "")]
+              for k, vals in (selected or {}).items() if k in defs}
+    values = {k: v[:config.FACET_MAX_VALUES] for k, v in values.items() if v}
+    if not values:
+        return None
+    groups = [to_kv({k: v}) for k, v in values.items() if defs[k].vector]
+    return {"values": values, "bm25": [(k, v) for k, v in values.items() if defs[k].bm25], "kv_groups": groups,
+            "kv": [x for g in groups for x in g], "count": sum(len(v) for v in values.values()), "and": True, "manual": True}
+
+
 # ------------------------- Valores de filtro para una consulta -------------------------
 def query_filter(entities: list[dict], start: list[str], defs: list[FacetDef] | None = None,
                  max_values: int | None = None) -> dict:

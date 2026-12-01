@@ -165,6 +165,11 @@ def _graph_step(question: str, r: dict, ctx: dict, enabled: bool):
 
 def _facet_step(ctx: dict):
     """Facetas de la consulta: los valores que alcanzo el grafo y que filtraran la busqueda."""
+    if (ctx["facets"] or {}).get("manual"):      # el usuario las eligio en el chat: mandan sobre las del grafo
+        fq = ctx["facets"]
+        yield _step("facet_filter", "Facetas elegidas por el usuario", "done",
+                    " · ".join(f"{k}: {', '.join(map(str, v))}" for k, v in fq["values"].items()) + " (AND entre facetas)")
+        return
     label = "Facetas desde el grafo"
     yield _step("facet_filter", label, "running")
     t0 = time.time()
@@ -219,7 +224,7 @@ def _db_step(question: str, user_id: str, r: dict, ctx: dict, enabled: bool):
 
 
 def answer_stream(question: str, thread_id: str, use_memory: bool = True,
-                  user_id: str = memory.DEFAULT_USER_ID):
+                  user_id: str = memory.DEFAULT_USER_ID, selected_facets: dict | None = None):
     """Genera la respuesta emitiendo EVENTOS de cada paso del flujo.
 
     Es un generador: va devolviendo dicts (pasos) a medida que ocurren y,
@@ -231,7 +236,8 @@ def answer_stream(question: str, thread_id: str, use_memory: bool = True,
     """
     # Paso 0a: ¿ya respondimos esta pregunta a este usuario? Se reutiliza la respuesta anterior (sin esperar a
     # que Agent Engine extraiga los recuerdos ni a repetir la busqueda). Se desactiva con la memoria OFF.
-    if use_memory and not prompts.is_confirmation(question):
+    manual = facets.manual_filter(selected_facets) if selected_facets else None
+    if use_memory and not manual and not prompts.is_confirmation(question):   # con facetas elegidas no se reutiliza
         try:
             hit = flow_store.similar_past_answer(user_id, question)
         except Exception as exc:
@@ -319,7 +325,7 @@ def answer_stream(question: str, thread_id: str, use_memory: bool = True,
     # Resto de modos: busqueda en documentos y grafo por separado, como en la v2.
     graph_entities: list[dict] = []
     graph_start: list[str] = []
-    ctx = {"docs": [], "entities": [], "start": [], "facets": None, "filter_info": None}
+    ctx = {"docs": [], "entities": [], "start": [], "facets": manual, "filter_info": None}
     if answer_text is None:
         r = settings.get()["retrieval"]
         mode = r["mode"]

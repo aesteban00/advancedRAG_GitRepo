@@ -111,6 +111,17 @@ class ChatRequest(BaseModel):
     user_id: str = "demo-user"
     # Si la UI tiene la memoria desactivada, se envia use_memory=false.
     use_memory: bool = True
+    # Facetas elegidas bajo la caja del chat: {faceta: [valores]}. Restringen la busqueda en documentos.
+    facets: dict[str, list[str | int | float | bool]] = {}
+
+
+@app.get("/facets/available")
+def facets_available(user_id: str = "demo-user"):
+    """Facetas activas y sus valores (con numero de trozos) para el selector del chat."""
+    try:
+        return facets.values_for_user(user_id)
+    except Exception as exc:
+        raise _http_error(exc)
 
 
 @app.get("/users")
@@ -533,7 +544,7 @@ def chat_stream(req: ChatRequest):
     def events():
         steps: dict[str, dict] = {}  # ultimo estado de cada paso
         try:
-            for ev in chat.answer_stream(req.message, req.thread_id, req.use_memory, req.user_id):
+            for ev in chat.answer_stream(req.message, req.thread_id, req.use_memory, req.user_id, req.facets):
                 if ev["type"] == "step":
                     steps[ev["id"]] = ev
                 elif ev["type"] == "result":

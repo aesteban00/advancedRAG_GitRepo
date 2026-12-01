@@ -64,7 +64,7 @@ function showNewUser(show) {
   if (show) { const i = document.getElementById("user-new-name"); i.value = ""; i.focus(); }
 }
 // Cambia de usuario: las sesiones y los documentos privados son por usuario.
-function switchUser(u) { activeUser = u; renderUserSelect(); saveIds(); loadDocuments(); openThread(newThreadId()); }
+function switchUser(u) { activeUser = u; renderUserSelect(); saveIds(); loadDocuments(); loadChatFacets(); openThread(newThreadId()); }
 function createUser() {
   const name = document.getElementById("user-new-name").value.trim();
   if (name.toLowerCase() === ADMIN) { document.getElementById("user-msg").textContent = "«admin» es un nombre reservado."; return; }
@@ -348,6 +348,7 @@ document.getElementById("chat-form").addEventListener("submit", async (e) => {
         thread_id: threadId,
         user_id: userInput.value.trim() || "demo-user",
         use_memory: useMemory, // envia el estado del toggle
+        facets: cfSelected(),  // facetas elegidas bajo la caja (vacio = sin filtro manual)
       }),
     });
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || res.statusText);
@@ -583,6 +584,7 @@ function handleEvent(ev) {
 
 // Carga inicial: documentos, historial y mensajes del hilo activo.
 loadDocuments();
+loadChatFacets();
 openThread(currentThread());
 
 
@@ -603,6 +605,7 @@ function showView(name) {
   if (name === "explain") loadExplain();
   document.querySelectorAll(".main-tabs button").forEach((b) => b.classList.toggle("active", b.dataset.view === name));
   localStorage.setItem("view", name);
+  if (name === "chat") loadChatFacets();
   if (name === "config") { loadStatus(); loadFacets(); }
   if (name === "graph" && !document.getElementById("gv-svg").childElementCount) loadOverviewGraph();
 }

@@ -593,3 +593,13 @@ body.ontology-active .sidebar { display: none; }
 .ot-sample { font-size: 0.8rem; margin: 4px 0 0 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .ot-pre { background: #f6f8f9; padding: 12px; border-radius: 8px; overflow: auto; max-height: 420px; font-size: 0.8rem; }
 .ot-add-t { color: #1a8a4a; } .ot-del-t { color: #c0392b; }
+
+/* ---- Facetas bajo la caja del chat ---- */
+.chat-facets { margin-top: 8px; font-size: 0.88rem; }
+.cf-body { max-height: 220px; overflow-y: auto; margin: 8px 0; }
+.cf-group { margin-bottom: 8px; }
+.cf-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.cf-chip { border: 1px solid var(--border); background: #fff; border-radius: 14px; padding: 2px 10px; cursor: pointer; font-size: 0.82rem; }
+.cf-chip small { color: var(--muted); }
+.cf-chip.on { background: var(--green); border-color: var(--green); color: #fff; }
+.cf-chip.on small { color: #dff5e6; }

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Motor Cognitivo (KB) · MongoDB Atlas</title>
-  <link rel="stylesheet" href="/static/style.css?v=66" />
+  <link rel="stylesheet" href="/static/style.css?v=67" />
 </head>
 <body>
   <!-- Barra superior (estilo consola Atlas) -->
@@ -90,6 +90,12 @@
           <input type="text" id="message-input" placeholder="Pregunta por la documentación o por los repos..." required />
           <button type="submit" class="btn primary">Enviar</button>
         </form>
+        <!-- Facetas elegidas por el usuario: restringen la busqueda en documentos (AND entre facetas, OR entre valores) -->
+        <details class="fold chat-facets" id="chat-facets">
+          <summary><span>Filtrar por facetas <b id="cf-count"></b></span></summary>
+          <div id="cf-body" class="cf-body"><span class="status">Sin facetas con datos.</span></div>
+          <button type="button" id="cf-clear" class="btn" hidden>Quitar filtros</button>
+        </details>
       </section>
       </div>
 
@@ -372,11 +378,12 @@
     </main>
   </div>
 
-  <script src="/static/graph.js?v=66"></script>
-  <script src="/static/explain.js?v=66"></script>
-  <script src="/static/ontology.js?v=66"></script>
-  <script src="/static/facets.js?v=66"></script>
-  <script src="/static/autoembed.js?v=66"></script>
-  <script src="/static/app.js?v=66"></script>
+  <script src="/static/graph.js?v=67"></script>
+  <script src="/static/explain.js?v=67"></script>
+  <script src="/static/ontology.js?v=67"></script>
+  <script src="/static/chatfacets.js?v=67"></script>
+  <script src="/static/facets.js?v=67"></script>
+  <script src="/static/autoembed.js?v=67"></script>
+  <script src="/static/app.js?v=67"></script>
 </body>
 </html>

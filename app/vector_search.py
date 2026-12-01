@@ -49,7 +49,9 @@ def _visibility_filter(user_id: str) -> dict:
 def _filter(user_id: str, model: str, facets: dict | None = None) -> dict:
     """Pre-filtro de $vectorSearch: visibilidad + modelo (+ facetas del grafo si las hay: OR entre sus valores)."""
     conds = [_visibility_filter(user_id), {"metadata.model": model}]
-    if facets and facets.get("kv"):
+    if facets and facets.get("and"):         # elegidas por el usuario: cada faceta restringe (AND)
+        conds += [{config.SEARCH_FACETS_KV: {"$in": g}} for g in facets.get("kv_groups", []) if g]
+    elif facets and facets.get("kv"):
         conds.append({config.SEARCH_FACETS_KV: {"$in": facets["kv"]}})
     return {"$and": conds}
 
@@ -61,7 +63,9 @@ def _lexical_stage(query: str, user_id: str, model: str, facets: dict | None = N
     flt = [{"compound": {"should": [eq("metadata.visibility", "public"), eq("metadata.owner", user_id)],
                          "minimumShouldMatch": 1}},
            eq("metadata.model", model)]
-    if facets and facets.get("bm25"):
+    if facets and facets.get("and"):
+        flt += [{"in": {"path": f"{config.SEARCH_FACETS}.{name}", "value": vals}} for name, vals in facets.get("bm25", [])]
+    elif facets and facets.get("bm25"):
         # Facetas del grafo: el chunk debe tener ALGUNO de los valores (OR). Es un filtro: no cambia la puntuacion BM25.
         flt.append({"compound": {"should": [{"in": {"path": f"{config.SEARCH_FACETS}.{name}", "value": vals}}
                                             for name, vals in facets["bm25"]], "minimumShouldMatch": 1}})
@@ -190,7 +194,7 @@ def search_filtered(query: str, user_id: str, top_k: int, mode: str, facets: dic
         if db.coll(c).estimated_document_count() and not setup_indexes.facets_ready(c, _vector_index_for(c, m)):
             return plain(f"los índices de {c} no están listos para filtrar")
     res, warns = search(query, user_id, top_k, mode, facets)
-    if len(res) < config.FACET_MIN_RESULTS:
+    if len(res) < config.FACET_MIN_RESULTS and not facets.get("manual"):   # lo que elige el usuario se respeta siempre
         res, warns = search(query, user_id, top_k, mode)
         return res, warns, {**info, "fallback": True, "reason": "el filtro devolvió pocos fragmentos"}
     return res, warns, {**info, "filtered": True}
