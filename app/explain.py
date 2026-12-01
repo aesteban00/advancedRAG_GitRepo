@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 import config
 import db
 import embeddings
+import facets
 import graph_store
 import loaders
 import ontology
@@ -143,7 +144,7 @@ def _example_entity(user_id: str) -> dict | None:
     return rows[0] if rows else None
 
 
-def catalog(user_id: str, question: str) -> dict:
+def catalog(user_id: str, question: str, selected_facets: dict | None = None) -> dict:
     s = settings.get()
     strategy = s["ingest"]["strategy"]
     model = s["embedding"][strategy]
@@ -247,11 +248,22 @@ def catalog(user_id: str, question: str) -> dict:
         "find", config.COLL_GRAPH, code={"relationships.target_ids": {"$in": start}},
         note="Filtro de Find en Compass; limitado a 50 resultados en la app."))
     ent_id = ent["_id"] if ent else "<entidad>"
-    sample_facets = {"kv": [f"entity={ent_id}"], "bm25": [("entity", [ent_id])]}
-    query.append(_step("query-facets", "query", "5b · Búsqueda filtrada por facetas",
-        "Con graph_first, los valores alcanzados por el grafo (entidades, repos…) filtran la búsqueda vectorial y BM25. Si hay pocos resultados, se repite sin filtro.",
-        "aggregate", coll, code=vector_search.build_pipeline(coll, question, user_id, top_k, mode, model, vec_base, sample_facets), runnable=False,
-        note="Es el pipeline del paso 2 con el filtro de facetas ya aplicado (ejemplo con la entidad de arriba). Vectorial: search_facets_kv; BM25: search_facets."))
+    manual = facets.manual_filter(selected_facets) if selected_facets else None
+    if manual:      # facetas elegidas bajo la caja del chat: el pipeline lleva exactamente ese filtro
+        shown = " · ".join(f"{k}: {', '.join(map(str, v))}" for k, v in manual["values"].items())
+        f_title, f_run = "5b · Búsqueda filtrada por facetas (elegidas en el chat)", True
+        f_sum = (f"Filtro del usuario → {shown}. OR entre los valores de una faceta y AND entre facetas; "
+                 "no hay plan B: si no hay resultados, se respeta el filtro.")
+        f_note = "Pipeline real con tu selección. Vectorial: search_facets_kv ($in por faceta); BM25: search_facets (un `in` por faceta)."
+        sample = manual
+    else:
+        f_title, f_run = "5b · Búsqueda filtrada por facetas", False
+        f_sum = ("Con graph_first, los valores alcanzados por el grafo (entidades, repos…) filtran la búsqueda vectorial y BM25. "
+                 "Si hay pocos resultados, se repite sin filtro. Elige facetas bajo la caja del chat para verlas aquí.")
+        f_note = "Es el pipeline del paso 2 con el filtro de facetas ya aplicado (ejemplo con la entidad de arriba). Vectorial: search_facets_kv; BM25: search_facets."
+        sample = {"kv": [f"entity={ent_id}"], "bm25": [("entity", [ent_id])]}
+    query.append(_step("query-facets", "query", f_title, f_sum, "aggregate", coll,
+        code=vector_search.build_pipeline(coll, question, user_id, top_k, mode, model, vec_base, sample), runnable=f_run, note=f_note))
     query.append(_step("query-answer", "query", "6 · Respuesta del LLM de chat",
         "Se envían memoria, fragmentos (con su fuente) y entidades al LLM de chat, que responde citando fuentes.",
         "llm", note=f"Modelo: {settings.llm('chat')['model']}. Sin llamadas a MongoDB."))

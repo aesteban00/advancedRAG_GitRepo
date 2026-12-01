@@ -323,11 +323,16 @@ def preview_facets(source: str, source_type: str = "file"):
 
 
 @app.get("/explain")
-def explain_catalog(user_id: str = "demo-user", question: str = ""):
+def explain_catalog(user_id: str = "demo-user", question: str = "", facets: str = ""):
     """Catalogo dinamico para la pestaña Explicacion: pasos de ingesta y consulta con su llamada real a MongoDB."""
     try:
         import explain
-        return explain.catalog(user_id, question)
+        import json as _json
+        try:
+            selected = _json.loads(facets) if facets else None      # facetas elegidas en el chat: {faceta: [valores]}
+        except ValueError:
+            raise HTTPException(400, "facets debe ser JSON.")
+        return explain.catalog(user_id, question, selected if isinstance(selected, dict) else None)
     except Exception as exc:
         raise _http_error(exc)
 

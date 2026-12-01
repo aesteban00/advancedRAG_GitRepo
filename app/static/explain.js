@@ -17,7 +17,7 @@ const EX_HINT = {
 async function loadExplain() {
   const q = document.getElementById("explain-q").value.trim();
   try {
-    exCatalog = await apiJson(`/explain?user_id=${encodeURIComponent(currentUser())}&question=${encodeURIComponent(q)}`);
+    exCatalog = await apiJson(`/explain?user_id=${encodeURIComponent(currentUser())}&question=${encodeURIComponent(q)}&facets=${encodeURIComponent(JSON.stringify(cfSelected()))}`);
   } catch (err) {
     document.getElementById("explain-status").textContent = "Error: " + err.message;
     return;
