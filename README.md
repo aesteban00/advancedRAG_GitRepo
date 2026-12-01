@@ -32,20 +32,20 @@ Repos de GitHub ─► grafo (librerías, endpoints, código) ─┼─► Mongo
 | `voyage_context` | la app con `voyage-context-4` | fijo |
 | `voyage_multimodal` | la app con `voyage-multimodal-3.5` (texto + imagen) | una página = un chunk |
 
-Además: un modelo de **embedding**, un **LLM para construir el grafo** y otro **para el chat** (por defecto, el mismo), tres modos de recuperación (`hybrid`, `vector`, `graph`) y tres fuentes: ficheros, carpeta o URLs de GitHub.
+Además: un modelo de **embedding**, un **Grafo LLM** para construir el grafo y un **Chat LLM** para responder (por defecto, el mismo modelo; ambos se cambian en Configuración), tres modos de recuperación (`hybrid`, `vector`, `graph`) y tres fuentes: ficheros, carpeta o URLs de GitHub.
 
 ## Qué verás en pantalla
 - **Explicación**: dos mitades (ingesta arriba, consulta y recuperación abajo) con una caja por paso. Al pulsar una caja, a la derecha aparece la llamada real a MongoDB que hace la aplicación con tu configuración y tus datos, lista para copiar en MongoDB Compass (Aggregations, Find, Indexes…).
-- **Chat**: la respuesta cita sus fuentes y el panel derecho muestra el flujo (memoria, búsqueda híbrida, grafo, LLM, tokens) y, para cada fragmento recuperado, **cómo se encontró**: por significado (`vector #2`), por palabras exactas (`BM25 #1`) o por ambos.
+- **Chat**: la respuesta cita sus fuentes y el panel derecho muestra el flujo (memoria, búsqueda híbrida, grafo, Chat LLM, tokens) y, para cada fragmento recuperado, **cómo se encontró**: por significado (`vector #2`), por palabras exactas (`BM25 #1`) o por ambos.
 - **Grafo**: visor navegable (NetworkX calcula el layout; se dibuja en SVG). Zoom y arrastre; **filtros** por tipo de nodo y de relación (el código —ficheros, clases, funciones— va oculto por defecto); **clic** = ficha de la entidad (atributos, fuentes, relaciones salientes y entrantes clicables); **doble clic** = expandir o colapsar su vecindario sin perder lo que ya ves; búsqueda con autocompletado y **camino más corto entre dos entidades** (`$graphLookup`), sin distinguir si vienen de repos o de documentos.
 - **Configuración**: modelos, ingesta, recuperación, fuentes y estado de los índices de Atlas.
 
 ## Prompt del chat: origen siempre visible
-El LLM de chat responde como un **Motor Cognitivo**: claro, conciso y sin dudas sobre el origen de la información.
+El Chat LLM responde como un **Motor Cognitivo**: claro, conciso y sin dudas sobre el origen de la información.
 - Cada respuesta empieza por una etiqueta de origen, que la interfaz muestra en color: **Conocimiento interno** (documentos y repos, con citas `[fuente · pág. N]` o `[grafo: id]`), **Interno · parcial**, **Sin información interna**, **Fuente externa** o **Memoria de conversaciones**.
 - Con conocimiento interno no puede completar con lo que "sabe": si algo no está en la base de conocimiento, lo dice y pregunta **«¿Quieres que busque fuera de la base de conocimiento?»**.
 - Si respondes que sí («sí», «vale, búscalo»…), responde con el conocimiento general del modelo, etiquetado como **Fuente externa**. No hay buscador conectado: no inventa enlaces ni dice que ha buscado en internet.
-- El prompt completo se ve en **Configuración → LLM de chat → Ver prompt** (y en `app/prompts.py`). API: `GET /prompt`.
+- El prompt completo se ve en **Configuración → Chat LLM → Ver prompt** (y en `app/prompts.py`). API: `GET /prompt`.
 
 ## Usuarios
 El **usuario** del panel izquierdo es una etiqueta (sin contraseña) que separa lo público de lo privado: los documentos y repos *públicos* los ve todo el mundo; los *privados* y las sesiones de chat, solo su usuario.
@@ -98,7 +98,7 @@ Sin MCP, sin autenticación/roles, sin actualización automática de repos, AST 
 ## Requisitos
 - Python 3.11+
 - Cluster **MongoDB Atlas** con Vector Search y Automated Embedding (M10+ recomendado)
-- API key de **Voyage AI** y de un **LLM compatible con la API de OpenAI**
+- API key de **Voyage AI** y de un **Chat LLM** compatible con la API de OpenAI (el Grafo LLM puede ser el mismo)
 - Opcional: `GITHUB_TOKEN` (más peticiones a la API de GitHub) y la CLI `agentengine` (memoria)
 - `$rerank` necesita MongoDB 9.0+ y M10+; si tu cluster no lo cumple, pon `RERANK_ENABLED = False` en `app/config.py`
 
@@ -120,7 +120,7 @@ Al terminar, crea el service account (el secret se muestra una sola vez) y copia
 ```bash
 agentengine service-account create memory-service --context graphrag --role PROJECT_OWNER
 ```
-El script crea la carpeta `agent-engine/` (local, ignorada por git) y le copia el `project-config.yaml` de la raíz, rellenando el LLM de extracción con tu `.env`. Ese fichero define la configuración de la memoria (modelo de embeddings, LLM de extracción, cuándo y qué extraer) y trae alternativas comentadas: edítalo antes de ejecutar el script. `DRY_RUN=1 ./scripts/setup_agent_engine.sh` solo muestra los pasos sin ejecutarlos. Si el context `graphrag` ya existe con otra organización o proyecto, el script lo advierte y, con solo contestar `y`, borra el context local y la carpeta `agent-engine/` y los recrea con los valores de tu `.env` (no se toca nada en Agent Engine). Si falla con `session expired`, repite `agentengine auth login`. **LLM de extracción (`MEMORY_LLM_*`, separado del de chat `CHAT_LLM_*`):** debe ser alcanzable desde Agent Engine (corre en AWS). `ai-gateway.corp.mongodb.com` no lo es (restricción de red conocida; el script lo detecta y aborta). Usa el gateway Grove público (`https://grove-gateway-prod.azure-api.net/grove-foundry-prod/openai/v1`, `MEMORY_LLM_AUTH_HEADER=api-key`, clave Grove nueva) o la API pública de un proveedor (`https://api.openai.com/v1`, `authorization`). Crear un workspace exige una organización de Agent Engine **Atlas-backed**.
+El script crea la carpeta `agent-engine/` (local, ignorada por git) y le copia el `project-config.yaml` de la raíz, rellenando el LLM de extracción de la memoria con tu `.env`. Ese fichero define la configuración de la memoria (modelo de embeddings, LLM de extracción, cuándo y qué extraer) y trae alternativas comentadas: edítalo antes de ejecutar el script. `DRY_RUN=1 ./scripts/setup_agent_engine.sh` solo muestra los pasos sin ejecutarlos. Si el context `graphrag` ya existe con otra organización o proyecto, el script lo advierte y, con solo contestar `y`, borra el context local y la carpeta `agent-engine/` y los recrea con los valores de tu `.env` (no se toca nada en Agent Engine). Si falla con `session expired`, repite `agentengine auth login`. **LLM de extracción (`MEMORY_LLM_*`, separado del de chat `CHAT_LLM_*`):** debe ser alcanzable desde Agent Engine (corre en AWS). `ai-gateway.corp.mongodb.com` no lo es (restricción de red conocida; el script lo detecta y aborta). Usa el gateway Grove público (`https://grove-gateway-prod.azure-api.net/grove-foundry-prod/openai/v1`, `MEMORY_LLM_AUTH_HEADER=api-key`, clave Grove nueva) o la API pública de un proveedor (`https://api.openai.com/v1`, `authorization`). Crear un workspace exige una organización de Agent Engine **Atlas-backed**.
 
 ## 3. Arrancar
 ```bash
@@ -162,7 +162,7 @@ scripts/worktree.sh mi-mejora 8091   # crea ../advancedRAG_mi_mejora con su .env
 ## Variables del `.env`
 | Variable | Para qué sirve |
 |---|---|
-| `CHAT_LLM_API_KEY` / `CHAT_LLM_BASE_URL` / `CHAT_LLM_MODEL` | Modelo de chat por defecto (cualquier proveedor compatible con OpenAI). Editable en la pestaña Configuración |
+| `CHAT_LLM_API_KEY` / `CHAT_LLM_BASE_URL` / `CHAT_LLM_MODEL` | Chat LLM por defecto (cualquier proveedor compatible con OpenAI). Editable en la pestaña Configuración |
 | `VOYAGE_API_KEY` | Embeddings de las estrategias manuales y de la memoria |
 | `MONGODB_URI` | Conexión a Atlas (la app y la memoria usan el mismo cluster) |
 | `MONGODB_DATABASE` / `MEMORY_MONGODB_DATABASE` | BBDD de la app y de la memoria. **Las fija el sistema según la rama** (ver *Ramas* abajo): `main` usa `graphrag_demo`; cada rama nueva usa `<rama>` y `<rama>_memory` |
@@ -170,7 +170,7 @@ scripts/worktree.sh mi-mejora 8091   # crea ../advancedRAG_mi_mejora con su .env
 | `GITHUB_TOKEN` | (Opcional) sube el límite de GitHub de 60 a 5000 peticiones/h |
 | `AGENTIC_MEMORY_PROJECT_ID` | Proyecto de Agent Engine donde vive la memoria |
 | `AGENTIC_MEMORY_CLIENT_ID` / `AGENTIC_MEMORY_CLIENT_SECRET` | Service account que la app usa para hablar con la memoria |
-| `MEMORY_LLM_BASE_URL` / `MEMORY_LLM_MODEL` / `MEMORY_LLM_AUTH_HEADER` / `MEMORY_LLM_API_KEY` | Solo para el script: **LLM de extracción de la memoria**, independiente del modelo de chat. Debe ser alcanzable desde Agent Engine (ver arriba). La clave se sube como secret `LLM_API_KEY` |
+| `MEMORY_LLM_BASE_URL` / `MEMORY_LLM_MODEL` / `MEMORY_LLM_AUTH_HEADER` / `MEMORY_LLM_API_KEY` | Solo para el script: **LLM de extracción de la memoria**, independiente del Chat LLM. Debe ser alcanzable desde Agent Engine (ver arriba). La clave se sube como secret `LLM_API_KEY` |
 | `AGENTENGINE_ORG_ID` | Solo para el script, **obligatorio**: id de tu organización de Agent Engine. Con `AGENTIC_MEMORY_PROJECT_ID` fija dónde se despliega; el script aborta si el context existente apunta a otra org/proyecto |
 
 ## Estructura
