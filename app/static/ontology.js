@@ -35,7 +35,7 @@ function otRender() {
   const sel = document.getElementById("ot-version");
   sel.innerHTML = OT_META.versions.map((v) => `<option value="${otEsc(v.id)}">v${v.version} · ${v.status}</option>`).join("");
   const cur = OT_META.versions.find((v) => v.version === OT.version);
-  if (cur) sel.value = cur._id;
+  if (cur) sel.value = cur.id;
   const admin = isAdmin();
   ["ot-save", "ot-activate"].forEach((i) => (document.getElementById(i).disabled = !admin));
   document.getElementById("ot-admin-note").hidden = admin;
