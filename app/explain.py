@@ -19,6 +19,7 @@ import db
 import embeddings
 import graph_store
 import loaders
+import ontology
 import settings
 import setup_indexes
 import vector_search
@@ -48,6 +49,9 @@ STEP_ICON = {
     "query-graph-entities": "atlas/find",
     "query-graph-traverse": "atlas/aggregate",
     "query-graph-incoming": "atlas/find",
+    "ingest-ontology": "atlas/update",
+    "ingest-facets": "atlas/update",
+    "query-facets": "atlas/aggregate",
     "query-answer": "LLM/chat",
     "query-record": "atlas/insert",
 }
@@ -69,6 +73,9 @@ STEP_FILES = {
     "query-graph-entities": ["app/graph_store.py"],
     "query-graph-traverse": ["app/graph_store.py"],
     "query-graph-incoming": ["app/graph_store.py"],
+    "ingest-ontology": ["app/ontology.py"],
+    "ingest-facets": ["app/facets.py", "app/ingest.py"],
+    "query-facets": ["app/facets.py", "app/vector_search.py"],
     "query-answer": ["app/chat.py"],
     "query-record": ["app/flow_store.py"],
 }
@@ -185,6 +192,17 @@ def catalog(user_id: str, question: str) -> dict:
                          "$push": {"relationships.target_ids": {"$each": ["<destino>"]},
                                    "relationships.types": {"$each": ["<TIPO_RELACION>"]}}}},
         note="Upsert sin duplicar: $addToSet para atributos y fuentes, $push para relaciones (listas paralelas)."))
+    ingest.append(_step("ingest-ontology", "ingest", "5b · Ontología: $jsonSchema en el grafo",
+        "La ontología activa limita los tipos que el LLM puede crear (en el prompt) y MongoDB rechaza en la propia colección lo que no la cumpla.",
+        "update", config.COLL_GRAPH, code={"collMod": config.COLL_GRAPH, "validator": {"$jsonSchema": ontology.to_json_schema(ontology.get_active())},
+                                          "validationLevel": "moderate", "validationAction": "error"},
+        note="Ventaja MongoDB: el esquema vive en la base de datos, no solo en el código. En Compass: Validation. Cambiarlo no reescribe datos."))
+    ingest.append(_step("ingest-facets", "ingest", "5c · Facetas en cada trozo",
+        "Tras construir el grafo, cada trozo recibe campos de filtro (entidades, repo…) calculados desde el grafo de su fuente. Los índices NO cambian.",
+        "update", coll, code={"filter": {"metadata.source": "documento.pdf"},
+                              "update": {"$set": {config.SEARCH_FACETS: {"entity": ["mongodb"], "repo": "mi-repo"},
+                                                  config.SEARCH_FACETS_KV: ["entity=mongodb", "repo=mi-repo"]}}},
+        note="Los índices declaran una vez search_facets (BM25, dynamic) y search_facets_kv (vector, filter). Una faceta nueva solo escribe valores."))
     repo = db.coll(config.COLL_GRAPH).find_one({"type": "Repository", "attributes.sources": {"$regex": "^github:"}},
                                                {"relationships": 0})
     ingest.append(_step("ingest-github", "ingest", "6 · Repos de GitHub (determinista)",
@@ -228,6 +246,12 @@ def catalog(user_id: str, question: str) -> dict:
         "Quién apunta a la entidad (\"¿quién usa X?\"). Lo resuelve el índice multikey sobre relationships.target_ids.",
         "find", config.COLL_GRAPH, code={"relationships.target_ids": {"$in": start}},
         note="Filtro de Find en Compass; limitado a 50 resultados en la app."))
+    ent_id = ent["_id"] if ent else "<entidad>"
+    sample_facets = {"kv": [f"entity={ent_id}"], "bm25": [("entity", [ent_id])]}
+    query.append(_step("query-facets", "query", "5b · Búsqueda filtrada por facetas",
+        "Con graph_first, los valores alcanzados por el grafo (entidades, repos…) filtran la búsqueda vectorial y BM25. Si hay pocos resultados, se repite sin filtro.",
+        "aggregate", coll, code=vector_search.build_pipeline(coll, question, user_id, top_k, mode, model, vec_base, sample_facets), runnable=False,
+        note="Es el pipeline del paso 2 con el filtro de facetas ya aplicado (ejemplo con la entidad de arriba). Vectorial: search_facets_kv; BM25: search_facets."))
     query.append(_step("query-answer", "query", "6 · Respuesta del LLM de chat",
         "Se envían memoria, fragmentos (con su fuente) y entidades al LLM de chat, que responde citando fuentes.",
         "llm", note=f"Modelo: {settings.llm('chat')['model']}. Sin llamadas a MongoDB."))

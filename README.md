@@ -85,6 +85,15 @@ La búsqueda vectorial entiende el significado («cuánto dura el código» ≈ 
 - Requiere un cluster con `$rankFusion` (MongoDB 8.1+). Si no está disponible, la app avisa y recurre a la búsqueda vectorial.
 - Los pesos de la fusión están en `RRF_WEIGHTS` (`app/config.py`).
 
+## Grafo gobernado por una ontología (v3)
+- **Ontología** (pestaña *Ontología*): define los tipos de entidad, los tipos de relación (con dominio y rango) y una taxonomía. Se versiona en MongoDB (borrador → activa → archivada). El LLM de extracción solo puede usar esos tipos y MongoDB los **hace cumplir** con un `$jsonSchema` en la colección del grafo (`collMod`).
+- **Validación**: un informe (agregaciones en MongoDB) lista lo que no encaja con la ontología activa (tipos desconocidos, dominio/rango, destinos inexistentes…) y el administrador puede repararlo con acciones auditadas.
+- **Facetas** (*Configuración → 6. Campos dinámicos*): campos de filtro calculados desde el grafo (entidades, repo, tipo, taxón…) y guardados en cada trozo (`search_facets` para BM25 y `search_facets_kv` para vectorial).
+  **Añadir o editar una faceta no modifica los índices**: estos declaran los campos una sola vez y una faceta nueva solo escribe valores.
+- **Modo `graph_first`** (por defecto): primero se recorre el grafo; los valores que alcanza filtran después la búsqueda híbrida. Si el filtro deja menos de 2 resultados, se repite sin filtro. Los filtros numéricos y de fecha solo aplican a BM25.
+- `scripts/compare_retrieval.py "pregunta"` compara la búsqueda con y sin filtro.
+- Tras activar la v3 en una BBDD existente: activa la ontología, deja que se reconstruyan los índices y pulsa *Recalcular facetas*.
+
 ## De un repo de GitHub se extrae (sin LLM)
 Descripción, librerías y versiones, bases de datos y servicios, endpoints, propietario (CODEOWNERS), clases/funciones Python con sus llamadas y relaciones entre repos. El README y `docs/*.md` pasan por la ingesta normal.
 
@@ -176,7 +185,7 @@ scripts/worktree.sh mi-mejora 8091   # crea ../advancedRAG_mi_mejora con su .env
 ## Estructura
 ```
 app/       main, config, settings, db, setup_indexes, loaders, embeddings, ingest,
-           github_ingest, graph_store, graph_view, vector_search, memory, chat, flow_store, static/
+           github_ingest, graph_store, graph_view, ontology, facets, vector_search, memory, chat, flow_store, static/
 project-config.yaml        # configuración de la memoria (con alternativas comentadas)
 scripts/   setup_agent_engine.sh   # memoria en Agent Engine desde el .env
 tests/     pytest sin red

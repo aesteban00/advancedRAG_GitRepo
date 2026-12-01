@@ -467,6 +467,16 @@ function showOrigin(memory, documents) {
   document.getElementById("flow-summary").appendChild(el);
 }
 
+// Facetas que filtraron la busqueda (modo graph_first): que valores salieron del grafo.
+function showFacets(ff) {
+  if (!ff) return;
+  const el = document.createElement("div");
+  el.className = "origin";
+  const vals = Object.entries(ff.values || {}).map(([k, v]) => `${k}: ${v.slice(0, 6).join(", ")}${v.length > 6 ? "…" : ""}`).join(" · ");
+  el.textContent = "Filtro por facetas: " + (vals || "ninguno (se buscó en todo el corpus)") + (ff.fallback ? " · sin resultados suficientes, se repitió sin filtro" : "");
+  document.getElementById("flow-summary").appendChild(el);
+}
+
 // Burbuja de la pregunta en curso: al terminar le asociamos su flow_id.
 let userBubble = null;
 
@@ -540,6 +550,7 @@ async function showFlow(flowId, bubble) {
     resetFlow();
     flow.steps.forEach(updateStep);
     showOrigin(flow.memory, flow.documents);
+    showFacets(flow.facet_filter);
     showTokens(flow.tokens, flow.steps);
     showChunks(flow.chunks);
     showChatGraph(flow.graph);
@@ -556,6 +567,7 @@ function handleEvent(ev) {
   else if (ev.type === "result") {
     addMessage("assistant", ev.reply, ev.memory, ev.documents, ev.origin);
     showOrigin(ev.memory, ev.documents);
+    showFacets(ev.facet_filter);
     showTokens(ev.tokens, Object.values(stepsSeen));
     showChunks(ev.chunks);
     showChatGraph(ev.graph);
