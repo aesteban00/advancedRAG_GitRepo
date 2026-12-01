@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Motor Cognitivo (KB) · MongoDB Atlas</title>
-  <link rel="stylesheet" href="/static/style.css?v=60" />
+  <link rel="stylesheet" href="/static/style.css?v=61" />
 </head>
 <body>
   <!-- Barra superior (estilo consola Atlas) -->
@@ -336,15 +336,45 @@
               </div>
             </details>
           </section>
+
+          <!-- 6. Facetas (v3): campos dinamicos para filtrar la busqueda sin tocar los indices -->
+          <section class="card">
+            <details class="fold">
+              <summary><h2>6. Campos dinámicos (facetas)</h2></summary>
+              <div class="fold-body">
+                <p class="status"><b>Regla de oro:</b> añadir o editar una faceta <b>no modifica los índices</b> (vectorial ni BM25). Los índices ya declaran los campos de filtro; una faceta solo escribe valores en los chunks. <b>Ventaja MongoDB:</b> el esquema flexible y <code>dynamic</code> en Atlas Search lo permiten.</p>
+                <p id="fc-admin-note" class="status" hidden>Solo el administrador puede editarlas.</p>
+                <div id="fc-list" class="ot-scroll"></div>
+                <div id="fc-form" class="ot-bar" hidden>
+                  <input id="fc-id" placeholder="id (p. ej. lote)" size="12">
+                  <input id="fc-label" placeholder="etiqueta" size="14">
+                  <select id="fc-kind"></select>
+                  <input id="fc-types" placeholder="tipos (coma, opcional)" size="18">
+                  <input id="fc-extra" placeholder="campo o valor fijo" size="16">
+                  <button type="button" id="fc-add" class="btn">Guardar faceta</button>
+                </div>
+                <div class="ot-bar">
+                  <button type="button" id="fc-backfill" class="btn primary">Recalcular facetas de todos los chunks</button>
+                  <input id="fc-source" placeholder="fuente (fichero o repo) para vista previa" size="32">
+                  <button type="button" id="fc-preview" class="btn">Vista previa</button>
+                </div>
+                <p id="fc-msg" class="status"></p>
+                <pre id="fc-log" class="ot-pre"></pre>
+                <pre id="fc-preview-out" class="ot-pre"></pre>
+              </div>
+            </details>
+          </section>
+
         </div>
       </section>
     </main>
   </div>
 
-  <script src="/static/graph.js?v=60"></script>
-  <script src="/static/explain.js?v=60"></script>
-  <script src="/static/ontology.js?v=60"></script>
-  <script src="/static/autoembed.js?v=60"></script>
-  <script src="/static/app.js?v=60"></script>
+  <script src="/static/graph.js?v=61"></script>
+  <script src="/static/explain.js?v=61"></script>
+  <script src="/static/ontology.js?v=61"></script>
+  <script src="/static/facets.js?v=61"></script>
+  <script src="/static/autoembed.js?v=61"></script>
+  <script src="/static/app.js?v=61"></script>
 </body>
 </html>
