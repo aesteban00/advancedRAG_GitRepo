@@ -597,6 +597,7 @@ openThread(currentThread());
 
 // ====================== Pestanas (Chat / Configuracion) ======================
 function showView(name) {
+  document.body.dataset.view = name;
   document.getElementById("view-chat").hidden = name !== "chat";
   document.getElementById("view-config").hidden = name !== "config";
   document.getElementById("view-graph").hidden = name !== "graph";

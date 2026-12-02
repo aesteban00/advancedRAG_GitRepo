@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Motor Cognitivo (KB) · MongoDB Atlas</title>
-  <link rel="stylesheet" href="/static/style.css?v=72" />
+  <link rel="stylesheet" href="/static/style.css?v=73" />
 </head>
 <body>
   <!-- Barra superior (estilo consola Atlas) -->
@@ -13,10 +13,6 @@
     <div class="crumbs">
       <span><small>PROYECTO</small>Documentos + Repos GitHub</span>
     </div>
-    <!-- Mostrar / ocultar el panel izquierdo (usuario y documentos) -->
-    <button type="button" id="side-toggle" class="side-toggle" data-i18n-title="side.toggle" title="Mostrar u ocultar el panel de usuario y documentos" aria-pressed="true">☰</button>
-    <!-- Mostrar / ocultar el panel derecho (flujo de la petición y tokens) -->
-    <button type="button" id="flow-toggle" class="side-toggle" data-i18n-title="flow.toggle" title="Mostrar u ocultar el panel de flujo y tokens" aria-pressed="true">◨</button>
     <nav class="main-tabs">
       <button type="button" data-view="chat" class="active">Chat</button>
       <button type="button" data-view="graph">Grafo</button>
@@ -82,6 +78,10 @@
 
     <!-- Separador del panel izquierdo (solo en la pestaña Explicación): arrastrar = ancho; doble clic = contraer/expandir -->
     <div id="side-resizer" class="side-resizer" title="Arrastra para ajustar el ancho · doble clic para contraer o expandir"></div>
+    <!-- Franja fina con el icono para ocultar/mostrar el panel IZQUIERDO (como en ChatGPT) -->
+    <div class="strip strip-left" id="strip-left">
+      <button type="button" class="strip-btn" id="toggle-left" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3.5"/><line x1="9.5" y1="4" x2="9.5" y2="20"/></svg></button>
+    </div>
     <main class="content">
       <!-- ============ Vista CHAT ============ -->
       <section id="view-chat" class="view">
@@ -393,23 +393,27 @@
         </div>
       </section>
     </main>
+    <!-- Franja fina con el icono para ocultar/mostrar el panel DERECHO (flujo en Chat, ficha en Grafo) -->
+    <div class="strip strip-right" id="strip-right">
+      <button type="button" class="strip-btn" id="toggle-right" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3.5"/><line x1="14.5" y1="4" x2="14.5" y2="20"/></svg></button>
+    </div>
   </div>
 
-  <script src="/static/i18n.js?v=72"></script>
-  <script src="/static/i18n_html.js?v=72"></script>
-  <script src="/static/i18n_app.js?v=72"></script>
-  <script src="/static/i18n_explain.js?v=72"></script>
-  <script src="/static/i18n_graph.js?v=72"></script>
-  <script src="/static/i18n_ontology.js?v=72"></script>
-  <script src="/static/i18n_extras.js?v=72"></script>
-  <script src="/static/graph.js?v=72"></script>
-  <script src="/static/explain.js?v=72"></script>
-  <script src="/static/ontology.js?v=72"></script>
-  <script src="/static/prompts.js?v=72"></script>
-  <script src="/static/chatfacets.js?v=72"></script>
-  <script src="/static/facets.js?v=72"></script>
-  <script src="/static/autoembed.js?v=72"></script>
-  <script src="/static/app.js?v=72"></script>
-  <script src="/static/layout.js?v=72"></script>
+  <script src="/static/i18n.js?v=73"></script>
+  <script src="/static/i18n_html.js?v=73"></script>
+  <script src="/static/i18n_app.js?v=73"></script>
+  <script src="/static/i18n_explain.js?v=73"></script>
+  <script src="/static/i18n_graph.js?v=73"></script>
+  <script src="/static/i18n_ontology.js?v=73"></script>
+  <script src="/static/i18n_extras.js?v=73"></script>
+  <script src="/static/graph.js?v=73"></script>
+  <script src="/static/explain.js?v=73"></script>
+  <script src="/static/ontology.js?v=73"></script>
+  <script src="/static/prompts.js?v=73"></script>
+  <script src="/static/chatfacets.js?v=73"></script>
+  <script src="/static/facets.js?v=73"></script>
+  <script src="/static/autoembed.js?v=73"></script>
+  <script src="/static/app.js?v=73"></script>
+  <script src="/static/layout.js?v=73"></script>
 </body>
 </html>

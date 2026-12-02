@@ -625,11 +625,6 @@ body.ontology-active .sidebar { display: none; }
 .pe-msg { font-size: 0.82rem; }
 .pe-msg.err { color: #c0392b; } .pe-msg.warn { color: #8a5a00; } .pe-msg.ok { color: var(--green-dark); }
 
-/* ---- Panel izquierdo ocultable (chat) ---- */
-.side-toggle { background: none; border: 1px solid var(--border); border-radius: 8px; padding: 2px 9px; margin-left: 12px; cursor: pointer; color: var(--muted); font-size: 0.95rem; }
-.side-toggle[hidden] { display: none; }
-.side-toggle[aria-pressed="false"] { color: var(--green-dark); border-color: var(--green); }
-body.side-hidden:not(.explain-active) .sidebar { display: none; }
 
 /* ---- Selector de idioma (sustituye a PIPELINE) ---- */
 .lang-switch { display: flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; margin: 4px 0 12px; }
@@ -642,6 +637,20 @@ body.side-hidden:not(.explain-active) .sidebar { display: none; }
 .flow-sec > summary h2 { font-size: 1rem; }
 .flow-sec > .fold-body { margin-top: 8px; }
 
-/* ---- Panel derecho (flujo y tokens) ocultable ---- */
-body.flow-hidden #flow-panel { display: none; }
-body.flow-hidden .main-col { max-width: 1100px; }
+
+/* ---- Franjas finas con icono para ocultar los paneles laterales (estilo ChatGPT) ---- */
+.strip { width: 30px; flex-shrink: 0; background: #fff; display: flex; flex-direction: column; align-items: center; padding-top: 10px; }
+.strip-left { border-right: 1px solid var(--border); }
+.strip-right { border-left: 1px solid var(--border); }
+.strip-btn { width: 26px; height: 26px; padding: 0; border: 0; border-radius: 7px; background: none; cursor: pointer; color: var(--muted); display: flex; align-items: center; justify-content: center; }
+.strip-btn:hover { background: #eef2f4; color: var(--text); }
+.strip-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.strip-btn[aria-pressed="false"] { color: var(--green-dark); }
+/* Donde no hay panel que ocultar, no hay franja */
+body[data-view="ontology"] #strip-left, body[data-view="autoembed"] #strip-left { display: none; }
+body:not([data-view="chat"]):not([data-view="graph"]) #strip-right { display: none; }
+/* Estado oculto (se recuerda entre recargas) */
+body.side-hidden .sidebar, body.side-hidden .side-resizer { display: none !important; }
+body.right-hidden #flow-panel, body.right-hidden #gv-side { display: none; }
+body.right-hidden .main-col { max-width: 1100px; }
+@media (max-width: 1100px) { .strip { display: none; } }

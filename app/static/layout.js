@@ -1,4 +1,4 @@
-/* layout.js - controles de la cabecera: idioma (en caliente), ocultar panel izquierdo y ocultar panel derecho.
+/* layout.js - controles de la cabecera: idioma (en caliente), paneles laterales ocultables (franjas).
    (Las secciones del panel de flujo son <details> plegables: no necesitan JS.) */
 (function () {
   // ---------- Idioma: el texto estatico se traduce al cargar y al cambiar (sin recargar la pagina) ----------
@@ -25,16 +25,19 @@
     safe(() => { if (!document.getElementById("view-graph").hidden) loadOverviewGraph(); });
   });
 
-  // ---------- Panel izquierdo (usuario, sesiones, documentos) y panel derecho (flujo): ocultables ----------
+  // ---------- Paneles laterales ocultables: franja fina con icono (izquierda y derecha), en todas las pestañas ----------
+  // Un mismo estado para cada lado en todas las pestañas (izquierdo: usuario/documentos; derecho: flujo en Chat, ficha en Grafo).
   const PANELS = [
-    { btn: "side-toggle", key: "side_hidden", cls: "side-hidden" },
-    { btn: "flow-toggle", key: "flow_hidden", cls: "flow-hidden" },
+    { btn: "toggle-left", key: "side_hidden", cls: "side-hidden", side: "left" },
+    { btn: "toggle-right", key: "right_hidden", cls: "right-hidden", side: "right" },
   ];
   function applyPanels() {
     for (const p of PANELS) {
       const hidden = localStorage.getItem(p.key) === "1";
       document.body.classList.toggle(p.cls, hidden);
-      document.getElementById(p.btn).setAttribute("aria-pressed", String(!hidden));
+      const b = document.getElementById(p.btn);
+      b.setAttribute("aria-pressed", String(!hidden));
+      b.title = b.ariaLabel = t(`panel.${p.side}.${hidden ? "show" : "hide"}`);
     }
   }
   for (const p of PANELS) {
@@ -43,12 +46,6 @@
       applyPanels();
     });
   }
+  document.addEventListener("langchange", applyPanels);   // los tooltips cambian de idioma
   applyPanels();
-  // Los botones solo tienen sentido en el Chat (las demas pestañas usan esos paneles a su manera).
-  const syncPanelBtns = () => {
-    const chat = !document.getElementById("view-chat").hidden;
-    for (const p of PANELS) document.getElementById(p.btn).hidden = !chat;
-  };
-  document.querySelectorAll(".main-tabs button").forEach((b) => b.addEventListener("click", () => setTimeout(syncPanelBtns, 0)));
-  syncPanelBtns();
 })();
