@@ -39,5 +39,11 @@ echo "== Secrets del proyecto de Agent Engine '$CTX' (BBDD de memoria: $MEMORY_M
 put MONGODB_URI "$MONGODB_URI"
 put VOYAGE_API_KEY "$VOYAGE_API_KEY"
 put LLM_API_KEY "$MEMORY_LLM_API_KEY"
-put MONGOMEM_DB_NAME "$MEMORY_MONGODB_DATABASE" --sync
+# main NO fija MONGOMEM_DB_NAME: su memoria vive en la BBDD por defecto del servidor y no se debe mover.
+# (En main la BBDD de memoria coincide con la de la app; en cualquier rama es <rama>_memory.)
+if [ "$MEMORY_MONGODB_DATABASE" = "${MONGODB_DATABASE:-}" ]; then
+  echo "- MONGOMEM_DB_NAME: se omite (BBDD de memoria = BBDD de la app: es main; su memoria no se cambia)"
+else
+  put MONGOMEM_DB_NAME "$MEMORY_MONGODB_DATABASE" --sync
+fi
 echo "Hecho. Comprueba en la consola de Agent Engine (Secrets) que aparecen los 4."
