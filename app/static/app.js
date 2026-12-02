@@ -666,6 +666,7 @@ function applyLlmVisibility() {
   const same = $("llm-same").checked;
   $("llm-graph").hidden = same;
   $("llm-chat-title").textContent = same ? "LLM (grafo + chat)" : "LLM de chat";
+  $("prompt-graph-link").hidden = !same;      // con LLM distintos, el enlace del grafo va en su propio bloque
 }
 
 function fillConfigForm() {
@@ -831,30 +832,4 @@ $("refresh-status").addEventListener("click", loadStatus);
 loadSettings();
 showView(localStorage.getItem("view") || "chat");
 
-// ---- Pop-up con el prompt del LLM de chat ----
-async function showPrompt(e) {
-  e.preventDefault();
-  const body = document.getElementById("prompt-body");
-  body.replaceChildren();
-  try {
-    const p = await apiJson("/prompt");
-    const sec = (title, text) => {
-      body.appendChild(Object.assign(document.createElement("h3"), { textContent: title }));
-      body.appendChild(Object.assign(document.createElement("pre"), { className: "code", textContent: text }));
-    };
-    sec("1 · Respuesta con conocimiento interno (documentos y repos)", p.internal);
-    sec("2 · Respuesta fuera de la base de conocimiento (solo si el usuario lo autoriza)", p.external);
-    sec("3 · Respuesta solo con la memoria de conversaciones", p.memory);
-    const note = document.createElement("p");
-    note.className = "status";
-    note.textContent = `Etiquetas de origen: ${p.tags.join(" · ")}. Si el contexto interno no basta, el modelo termina con «${p.offer}»; un «sí» en el turno siguiente activa el prompt 2.`;
-    body.appendChild(note);
-  } catch (err) { body.textContent = "Error: " + err.message; }
-  document.getElementById("prompt-modal").hidden = false;
-  document.getElementById("prompt-close").focus();
-}
-const closePrompt = () => { document.getElementById("prompt-modal").hidden = true; };
-document.getElementById("prompt-link").addEventListener("click", showPrompt);
-document.getElementById("prompt-close").addEventListener("click", closePrompt);
-document.getElementById("prompt-modal").addEventListener("click", (e) => { if (e.target.id === "prompt-modal") closePrompt(); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !document.getElementById("prompt-modal").hidden) closePrompt(); });
+// (Pop-ups de prompts: ver prompts.js)

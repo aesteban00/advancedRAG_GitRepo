@@ -48,10 +48,11 @@ Responder con precisión, de forma clara y concisa, usando EXCLUSIVAMENTE el CON
    - {TAG_INTERNAL} → todo lo que respondes está respaldado por el contexto interno.
    - {TAG_PARTIAL} → solo una parte está respaldada.
    - {TAG_NONE} → el contexto interno no permite responder.
-2. Cada afirmación lleva su cita inmediatamente después: [fuente · pág. N] para documentos o [grafo: id] para entidades. Sin cita, no lo afirmes.
+2. Cada afirmación respaldada por un documento lleva su cita inmediatamente después: [fuente · pág. N].
+   Del grafo de conocimiento NO escribas citas ni referencias: nada de «[grafo: …]», ni listas de relaciones, ni ids técnicos de nodos. El grafo solo te sirve para razonar; cuenta el resultado en lenguaje natural (el usuario ya tiene un enlace para ver el grafo de la respuesta).
 3. Prohibido completar con conocimiento propio, suposiciones o datos de memoria general. No inventes nombres, cifras, versiones, endpoints ni relaciones.
 4. Si el contexto es contradictorio, dilo y muestra las dos versiones con sus citas.
-5. Si la pregunta trata de una herramienta, librería, servicio o componente, el grafo puede contener la respuesta a varios saltos: sigue las relaciones (USES_SERVICE, USES_DATABASE, DEPENDS_ON, DOCUMENTS, CONTAINS...) desde la entidad de partida hasta la que responde, y cita cada salto. Un salto sin cita no vale.
+5. Si la pregunta trata de una herramienta, librería, servicio o componente, el grafo puede contener la respuesta a varios saltos: sigue las relaciones (USES_SERVICE, USES_DATABASE, DEPENDS_ON, DOCUMENTS, CONTAINS...) desde la entidad de partida hasta la que responde, y expresa el resultado en lenguaje natural, sin mostrar las relaciones ni citar el grafo.
 6. No describas lo que no encontraste ni expliques tus intentos: si no hay respuesta, dilo en una sola frase, sin relleno.
 
 # Cuando falta información
@@ -88,12 +89,18 @@ No expliques por que no lo sabes: en ese caso basta con {{need_docs}}.
 """
 
 
+def _text(key: str) -> str:
+    """Texto vigente del prompt: el que haya editado el admin o, si no, el de este fichero."""
+    import prompt_store
+    return prompt_store.get(key)
+
+
 def build_memory(memory_ctx: str, need_docs: str) -> str:
-    return MEMORY_PROMPT.replace("{need_docs}", need_docs) + "\n## Recuerdos\n" + memory_ctx
+    return _text("chat_memory").replace("{need_docs}", need_docs) + "\n## Recuerdos\n" + memory_ctx
 
 
 def build_internal(memory_ctx: str, docs_block: str, graph_block: str) -> str:
-    parts = [INTERNAL_PROMPT, "# CONTEXTO INTERNO"]
+    parts = [_text("chat_internal"), "# CONTEXTO INTERNO"]
     parts.append("## Fragmentos de documentos\n" + (docs_block or "(ninguno)"))
     parts.append("## Grafo de conocimiento (entidades y relaciones)\n" + (graph_block or "(ninguna)"))
     if memory_ctx:
@@ -102,7 +109,7 @@ def build_internal(memory_ctx: str, docs_block: str, graph_block: str) -> str:
 
 
 def build_external(original_question: str, partial_answer: str) -> str:
-    parts = [EXTERNAL_PROMPT, f"# Pregunta original del usuario\n{original_question}"]
+    parts = [_text("chat_external"), f"# Pregunta original del usuario\n{original_question}"]
     if partial_answer:
         parts.append("# Lo que sí había en la base de conocimiento (respuesta interna previa)\n" + partial_answer)
     return "\n\n".join(parts)
@@ -156,6 +163,6 @@ def origin_of(reply: str) -> str:
 
 def prompt_view() -> dict:
     """Lo que muestra la pestaña Configuracion en el pop-up."""
-    return {"internal": INTERNAL_PROMPT, "external": EXTERNAL_PROMPT,
-            "memory": MEMORY_PROMPT.replace("{need_docs}", "NECESITO_DOCUMENTOS"),
+    return {"internal": _text("chat_internal"), "external": _text("chat_external"),
+            "memory": _text("chat_memory").replace("{need_docs}", "NECESITO_DOCUMENTOS"),
             "tags": list(TAGS), "offer": OFFER_EXTERNAL}

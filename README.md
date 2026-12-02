@@ -42,10 +42,10 @@ Además: un modelo de **embedding**, un **Grafo LLM** para construir el grafo y 
 
 ## Prompt del chat: origen siempre visible
 El Chat LLM responde como un **Motor Cognitivo**: claro, conciso y sin dudas sobre el origen de la información.
-- Cada respuesta empieza por una etiqueta de origen, que la interfaz muestra en color: **Conocimiento interno** (documentos y repos, con citas `[fuente · pág. N]` o `[grafo: id]`), **Interno · parcial**, **Sin información interna**, **Fuente externa** o **Memoria de conversaciones**.
+- Cada respuesta empieza por una etiqueta de origen, que la interfaz muestra en color: **Conocimiento interno** (documentos y repos, con citas `[fuente · pág. N]`; del grafo no se cita nada: ya hay un enlace para verlo), **Interno · parcial**, **Sin información interna**, **Fuente externa** o **Memoria de conversaciones**.
 - Con conocimiento interno no puede completar con lo que "sabe": si algo no está en la base de conocimiento, lo dice y pregunta **«¿Quieres que busque fuera de la base de conocimiento?»**.
 - Si respondes que sí («sí», «vale, búscalo»…), responde con el conocimiento general del modelo, etiquetado como **Fuente externa**. No hay buscador conectado: no inventa enlaces ni dice que ha buscado en internet.
-- El prompt completo se ve en **Configuración → Chat LLM → Ver prompt** (y en `app/prompts.py`). API: `GET /prompt`.
+- Los prompts de los dos LLM se ven en **Configuración → Modelos** (*Ver prompt chat* y *Ver prompt grafo*). El **administrador** puede editarlos (se guardan en MongoDB, colección `app_prompts`) y restaurar los del código (`app/prompts.py`, y la librería `langchain-mongodb` para el grafo). Los marcadores `{…}` del prompt del grafo se validan al guardar. API: `GET /prompts`, `PUT/DELETE /prompts/{clave}`.
 
 ## Usuarios
 El **usuario** del panel izquierdo es una etiqueta (sin contraseña) que separa lo público de lo privado: los documentos y repos *públicos* los ve todo el mundo; los *privados* y las sesiones de chat, solo su usuario.

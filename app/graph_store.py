@@ -42,7 +42,8 @@ def get_store():
     import ontology
     cfg = settings.llm("graph")
     onto = ontology.get_active()
-    key = (cfg["base_url"], cfg["model"], cfg["api_key"], onto.name, onto.version)   # nueva version = nuevo store
+    import prompt_store
+    key = (cfg["base_url"], cfg["model"], cfg["api_key"], onto.name, onto.version, prompt_store.graph_signature())   # nueva version/prompt = nuevo store
     if _store is None or key != _store_key:
         if not cfg["api_key"]:
             raise RuntimeError("Falta la API key del LLM de grafo (.env o Configuracion)")
@@ -58,6 +59,7 @@ def get_store():
             allowed_relationship_types=[r.name for r in onto.relation_types],
             entity_name_examples=ID_RULES,
             entity_examples=ontology.prompt_block(onto),   # {entity_examples} va al final del prompt de la libreria
+            **prompt_store.graph_prompts(),                  # prompts editados por el admin (si los hay)
         )
         _store_key = key
     return _store

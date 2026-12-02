@@ -139,6 +139,41 @@ def chat_prompt():
     return prompts.prompt_view()
 
 
+class PromptRequest(BaseModel):
+    text: str
+    user_id: str = "demo-user"
+
+
+@app.get("/prompts")
+def list_prompts(llm: str = ""):
+    """Prompts vigentes de los LLM de chat y de grafo (para los pop-ups de Configuracion)."""
+    import prompt_store
+    return prompt_store.view(llm or None)
+
+
+@app.put("/prompts/{key}")
+def edit_prompt(key: str, req: PromptRequest, x_admin_token: str | None = Header(None)):
+    """Edita un prompt (solo admin). Valida marcadores {…}; los avisos no bloquean."""
+    import prompt_store
+    _require_admin(req.user_id, x_admin_token)
+    try:
+        return {"ok": True, "warnings": prompt_store.save(key, req.text, req.user_id)}
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+
+
+@app.delete("/prompts/{key}")
+def reset_prompt(key: str, user_id: str = "demo-user", x_admin_token: str | None = Header(None)):
+    """Vuelve al prompt por defecto del codigo (solo admin)."""
+    import prompt_store
+    _require_admin(user_id, x_admin_token)
+    try:
+        prompt_store.reset(key, user_id)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc))
+    return {"ok": True}
+
+
 # ====================== Ontologia, validacion del grafo y facetas (v3) ======================
 def _require_admin(user_id: str, token: str | None) -> None:
     """Editar la ontologia o las facetas cambia como se construye y se filtra el conocimiento: solo el administrador."""

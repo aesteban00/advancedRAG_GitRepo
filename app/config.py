@@ -71,6 +71,7 @@ COLL_MULTIMODAL = "chunks_multimodal"  # voyage-multimodal (texto + imagen)
 COLL_GRAPH = "knowledge_graph"         # entidades + relaciones (MongoDBGraphStore)
 COLL_FLOWS = "request_flows"
 COLL_SETTINGS = "app_settings"
+COLL_PROMPTS = "app_prompts"            # prompts editados por el admin (si no hay, valen los del codigo)
 COLL_AUDIT = "audit_log"                # quien elimino que y cuando
 COLL_ONTOLOGY = "graph_ontology"        # versiones de la ontologia/taxonomia (v3)
 COLL_FACETS = "facet_definitions"       # definiciones de campos dinamicos (facetas) (v3)

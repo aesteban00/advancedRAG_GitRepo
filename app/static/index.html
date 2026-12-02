@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Motor Cognitivo (KB) · MongoDB Atlas</title>
-  <link rel="stylesheet" href="/static/style.css?v=69" />
+  <link rel="stylesheet" href="/static/style.css?v=70" />
 </head>
 <body>
   <!-- Barra superior (estilo consola Atlas) -->
@@ -161,11 +161,11 @@
         </div>
       </div>
 
-      <!-- Pop-up con el prompt del LLM de chat -->
+      <!-- Pop-up con los prompts de los LLM (chat o grafo); el admin los edita aqui -->
       <div id="prompt-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="prompt-title">
-        <div class="modal-box">
+        <div class="modal-box wide">
           <div class="modal-head">
-            <h2 id="prompt-title">Prompt del LLM de chat</h2>
+            <h2 id="prompt-title">Prompts del LLM</h2>
             <button type="button" id="prompt-close" class="btn" aria-label="Cerrar">×</button>
           </div>
           <div id="prompt-body" class="modal-body"></div>
@@ -298,13 +298,13 @@
             <p class="status" id="emb-help"></p>
             <label class="chk"><input type="checkbox" id="llm-same" checked /> Usar el mismo LLM para grafo y chat</label>
             <div id="llm-chat" class="llm-form">
-              <h3><span id="llm-chat-title">LLM (grafo + chat)</span> <a href="#" id="prompt-link" class="prompt-link">Ver prompt</a></h3>
+              <h3><span id="llm-chat-title">LLM (grafo + chat)</span> <a href="#" id="prompt-link" class="prompt-link">Ver prompt chat</a><a href="#" id="prompt-graph-link" class="prompt-link">Ver prompt grafo</a></h3>
               <label>Base URL <input type="text" id="chat-base-url" /></label>
               <label>API key <input type="password" id="chat-api-key" placeholder="(sin cambios)" autocomplete="off" /></label>
               <label>Modelo <input type="text" id="chat-model" /></label>
             </div>
             <div id="llm-graph" class="llm-form" hidden>
-              <h3>LLM para construir el grafo</h3>
+              <h3>LLM para construir el grafo <a href="#" id="prompt-graph-link2" class="prompt-link">Ver prompt grafo</a></h3>
               <label>Base URL <input type="text" id="graph-base-url" /></label>
               <label>API key <input type="password" id="graph-api-key" placeholder="(sin cambios)" autocomplete="off" /></label>
               <label>Modelo <input type="text" id="graph-model" /></label>
@@ -378,12 +378,13 @@
     </main>
   </div>
 
-  <script src="/static/graph.js?v=69"></script>
-  <script src="/static/explain.js?v=69"></script>
-  <script src="/static/ontology.js?v=69"></script>
-  <script src="/static/chatfacets.js?v=69"></script>
-  <script src="/static/facets.js?v=69"></script>
-  <script src="/static/autoembed.js?v=69"></script>
-  <script src="/static/app.js?v=69"></script>
+  <script src="/static/graph.js?v=70"></script>
+  <script src="/static/explain.js?v=70"></script>
+  <script src="/static/ontology.js?v=70"></script>
+  <script src="/static/prompts.js?v=70"></script>
+  <script src="/static/chatfacets.js?v=70"></script>
+  <script src="/static/facets.js?v=70"></script>
+  <script src="/static/autoembed.js?v=70"></script>
+  <script src="/static/app.js?v=70"></script>
 </body>
 </html>

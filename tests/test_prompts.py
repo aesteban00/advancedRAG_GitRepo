@@ -26,3 +26,22 @@ def test_oferta_externa_y_prompts():
     assert prompts.TAG_EXTERNAL in ext and "¿capital de Australia?" in ext
     assert "NECESITO" in prompts.build_memory("recuerdo", "NECESITO_DOCUMENTOS")
     assert set(prompts.prompt_view()) >= {"internal", "external", "memory", "tags", "offer"}
+
+
+def test_prompt_store_validacion_sin_bbdd():
+    import prompt_store as ps
+    assert ps.validate("chat_internal", " ")[0]                                   # vacio
+    assert ps.validate("chat_memory", "sin marcador")[0]                          # falta {need_docs}
+    assert not ps.validate("chat_memory", "Responde o di {need_docs}")[0]
+    assert ps.validate("graph_entity", "hola {x}")[0]                             # marcadores obligatorios y desconocidos
+    assert ps.validate("graph_entity", "{")[0]                                    # llave suelta
+    base = ps._catalog()["graph_entity"]["default"]
+    assert ps.validate("graph_entity", base) == ([], [])                          # el defecto es valido
+    errs, warns = ps.validate("chat_internal", "Responde corto.")
+    assert not errs and warns                                                     # avisa de etiquetas ausentes
+    assert ps.validate("clave_inexistente", "x")[0]
+
+
+def test_prompt_chat_no_cita_el_grafo():
+    p = prompts.INTERNAL_PROMPT
+    assert "NO escribas citas" in p and "cita cada salto" not in p
