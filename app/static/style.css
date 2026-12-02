@@ -641,3 +641,7 @@ body.side-hidden:not(.explain-active) .sidebar { display: none; }
 .flow-sec { margin-bottom: 12px; }
 .flow-sec > summary h2 { font-size: 1rem; }
 .flow-sec > .fold-body { margin-top: 8px; }
+
+/* ---- Panel derecho (flujo y tokens) ocultable ---- */
+body.flow-hidden #flow-panel { display: none; }
+body.flow-hidden .main-col { max-width: 1100px; }

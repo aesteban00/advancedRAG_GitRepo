@@ -28,34 +28,49 @@ function applyI18n(root = document) {
   document.querySelectorAll("[data-lang-btn]").forEach((b) => b.classList.toggle("active", b.dataset.langBtn === LANG));
 }
 
-// Traduce el texto ESTATICO del HTML (nodos de texto y atributos) cuando el idioma es English.
-// El español del HTML es la clave: si no hay traducción, se queda tal cual.
+// Traduce el texto ESTATICO del HTML en los dos sentidos. El español del HTML es la clave; se guarda el
+// original de cada nodo para poder volver al español sin recargar. Si JS cambió el nodo, no se toca.
+const _txtOrig = new WeakMap();    // nodo de texto -> {orig, applied}
+const _attrOrig = new WeakMap();   // elemento -> {atributo: {orig, applied}}
 function translateStatic(root = document.body) {
-  if (LANG === "es") return;
   const norm = (s) => s.replace(/\s+/g, " ").trim();
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const nodes = [];
   while (walker.nextNode()) {
     const p = walker.currentNode.parentElement;
-    if (!p || /^(SCRIPT|STYLE|TEXTAREA)$/.test(p.tagName)) continue;
-    nodes.push(walker.currentNode);
+    if (p && !/^(SCRIPT|STYLE|TEXTAREA)$/.test(p.tagName)) nodes.push(walker.currentNode);
   }
   for (const n of nodes) {
-    const k = norm(n.nodeValue);
-    if (k && I18N.html[k]) n.nodeValue = n.nodeValue.replace(n.nodeValue.trim(), I18N.html[k]);
+    let rec = _txtOrig.get(n);
+    if (rec && n.nodeValue !== rec.applied && n.nodeValue !== rec.orig) { _txtOrig.delete(n); continue; }   // lo cambió JS
+    if (!rec) { if (!n.nodeValue.trim()) continue; rec = { orig: n.nodeValue, applied: n.nodeValue }; _txtOrig.set(n, rec); }
+    const en = LANG === "en" && I18N.html[norm(rec.orig)];
+    const next = en ? rec.orig.replace(rec.orig.trim(), en) : rec.orig;
+    n.nodeValue = next; rec.applied = next;
   }
   root.querySelectorAll("[placeholder],[title],[aria-label]").forEach((el) => {
+    const recs = _attrOrig.get(el) || {}; _attrOrig.set(el, recs);
     for (const a of ["placeholder", "title", "aria-label"]) {
       const v = el.getAttribute(a);
-      if (v && I18N.html[norm(v)]) el.setAttribute(a, I18N.html[norm(v)]);
+      if (v === null) continue;
+      let r = recs[a];
+      if (r && v !== r.applied && v !== r.orig) { delete recs[a]; continue; }
+      if (!r) r = recs[a] = { orig: v, applied: v };
+      const next = LANG === "en" && I18N.html[norm(r.orig)] ? I18N.html[norm(r.orig)] : r.orig;
+      el.setAttribute(a, next); r.applied = next;
     }
   });
 }
 
+// Cambio de idioma EN CALIENTE: no recarga la pagina (se conserva el hilo, los documentos, el usuario…).
+// Traduce lo estatico y avisa con el evento "langchange" para que cada modulo repinte SU texto dinamico.
 function setLang(lang) {
   if (lang === LANG) return;
+  LANG = lang;
   localStorage.setItem("lang", lang);
-  location.reload();   // recargar: todo el texto (incluido el generado al vuelo) cambia a la vez
+  translateStatic(document.body);
+  applyI18n(document);
+  document.dispatchEvent(new Event("langchange"));
 }
 
 I18N.add({
@@ -64,6 +79,7 @@ I18N.add({
     "lang.es": "Español", "lang.en": "English",
     "lang.aria": "Idioma de la interfaz",
     "side.toggle": "Mostrar u ocultar el panel de usuario y documentos",
+    "flow.toggle": "Mostrar u ocultar el panel de flujo y tokens",
     "side.hide": "Ocultar panel",
     "side.show": "Panel",
     "flow.title": "Flujo de la petición",
@@ -74,6 +90,7 @@ I18N.add({
     "lang.es": "Español", "lang.en": "English",
     "lang.aria": "Interface language",
     "side.toggle": "Show or hide the user and documents panel",
+    "flow.toggle": "Show or hide the flow and tokens panel",
     "side.hide": "Hide panel",
     "side.show": "Panel",
     "flow.title": "Request flow",

@@ -92,11 +92,12 @@ document.getElementById("user-new-name").addEventListener("keydown", (e) => {
   if (e.key === "Escape") showNewUser(false);
 });
 renderUserSelect();
+renderUserSelect();   // el <select> debe tener ya el usuario activo ANTES de la primera peticion (documentos, hilos…)
 loadUsers();
 
 let threadId = localStorage.getItem("thread_id") || newThreadId();
 const saveIds = () => {
-  localStorage.setItem("user_id", userInput.value.trim());
+  localStorage.setItem("user_id", activeUser);          // NO el valor del <select>: al cargar aun esta vacio
   localStorage.setItem("thread_id", threadId);
 };
 function newThreadId() {
@@ -109,7 +110,7 @@ let useMemory = true;
 // Indica si la memoria de Agent Engine esta configurada en el backend.
 let memoryAvailable = true;
 
-const currentUser = () => userInput.value.trim() || "demo-user";
+const currentUser = () => userInput.value.trim() || activeUser;
 
 // --- Visibilidad del PDF a indexar: publico / privado ---
 let visibility = "public";
@@ -341,6 +342,7 @@ document.getElementById("chat-form").addEventListener("submit", async (e) => {
 
   resetFlow();
   stepsSeen = {};
+  window.__streaming = true;      // mientras se responde, un cambio de idioma no debe repintar el hilo
   try {
     const res = await fetch("/chat/stream", {
       method: "POST",
@@ -348,7 +350,7 @@ document.getElementById("chat-form").addEventListener("submit", async (e) => {
       body: JSON.stringify({
         message: question,
         thread_id: threadId,
-        user_id: userInput.value.trim() || "demo-user",
+        user_id: currentUser(),
         use_memory: useMemory, // envia el estado del toggle
         facets: cfSelected(),  // facetas elegidas bajo la caja (vacio = sin filtro manual)
       }),
@@ -371,6 +373,8 @@ document.getElementById("chat-form").addEventListener("submit", async (e) => {
     }
   } catch (err) {
     addMessage("assistant", t("app.error", { m: err.message }));
+  } finally {
+    window.__streaming = false;
   }
 });
 
