@@ -101,10 +101,7 @@ fi
 echo "+ project-config.yaml (raiz) -> agent-engine/project-config.yaml"
 
 echo "== 3/5 Secrets de proyecto (la memoria corre en Agent Engine y no ve tu .env)"
-secret MONGODB_URI "$MONGODB_URI"
-secret MONGODB_DATABASE "$DB"
-secret VOYAGE_API_KEY "$VOYAGE_API_KEY"
-secret LLM_API_KEY "$LLM_KEY"
+DRY_RUN="${DRY_RUN:-}" ./scripts/sync_secrets.sh
 
 echo "== 4/5 Aplicar la configuracion de memoria"
 ( cd agent-engine 2>/dev/null || true

@@ -45,7 +45,8 @@ Siguientes pasos (una sola vez por rama):
      organizacion Atlas-backed. La CLI de esta version no puede crearlo.
   2. Copia su ID y las credenciales de un service account de ese proyecto en envs/$SLUG.env.
   3. Ejecuta de nuevo: python3 scripts/branch_env.py $NAME
-  4. Memoria: ./scripts/setup_agent_engine.sh  (usa MEMORY_MONGODB_DATABASE=${SLUG}_memory).
+  4. Memoria: ./scripts/setup_agent_engine.sh  (usa MEMORY_MONGODB_DATABASE=${SLUG}_memory y sube
+     los secrets con scripts/sync_secrets.sh: LLM_API_KEY, MONGODB_URI, VOYAGE_API_KEY, MONGODB_DATABASE).
   5. Arranca la app: uvicorn app.main:app --reload --port 8090
 Mientras no completes el perfil, la app arranca con la memoria desactivada.
 MSG
