@@ -12,18 +12,18 @@ function cfSelected() {
 }
 function cfRender() {
   const n = Object.values(CF_SEL).reduce((a, s) => a + s.size, 0);
-  document.getElementById("cf-count").textContent = n ? `(${n} activos)` : "";
+  document.getElementById("cf-count").textContent = n ? t("fx.cf.active", { n }) : "";
   document.getElementById("cf-clear").hidden = !n;
   const body = document.getElementById("cf-body");
   const keys = Object.keys(CF);
-  if (!keys.length) { body.innerHTML = '<span class="status">Sin facetas con datos: ingesta algo y pulsa «Recalcular» en Configuración.</span>'; return; }
+  if (!keys.length) { body.innerHTML = '<span class="status">' + t("fx.cf.empty") + '</span>'; return; }
   // Un desplegable por faceta con TODOS sus valores (casillas). Se conserva cuales estaban abiertos.
   const open = new Set([...body.querySelectorAll("details[open]")].map((d) => d.dataset.f));
   body.innerHTML = keys.map((k) => {
     const sel = CF_SEL[k]?.size || 0, vals = CF[k].values;
     return `<details class="cf-dd" data-f="${cfEsc(k)}" ${open.has(k) ? "open" : ""}>
-      <summary>${cfEsc(CF[k].label)} <small>${vals.length} valores</small>${sel ? ` <b class="cf-sel">${sel} elegidos</b>` : ""}</summary>
-      <div class="cf-menu">${vals.length > 10 ? `<input type="search" class="cf-find" placeholder="buscar valor…" data-f="${cfEsc(k)}">` : ""}
+      <summary>${cfEsc(CF[k].label)} <small>${t("fx.cf.values", { n: vals.length })}</small>${sel ? ` <b class="cf-sel">${t("fx.cf.selected", { n: sel })}</b>` : ""}</summary>
+      <div class="cf-menu">${vals.length > 10 ? `<input type="search" class="cf-find" placeholder="${t("fx.cf.find")}" data-f="${cfEsc(k)}">` : ""}
         <div class="cf-list">${vals.map((v) => `<label class="cf-opt"><input type="checkbox" data-f="${cfEsc(k)}" data-v="${cfEsc(v.value)}" ${CF_SEL[k]?.has(v.value) ? "checked" : ""}> ${cfEsc(v.value)} <small>${v.chunks}</small></label>`).join("")}</div></div></details>`;
   }).join("");
 }

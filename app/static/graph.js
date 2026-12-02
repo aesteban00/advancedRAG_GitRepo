@@ -91,11 +91,11 @@ async function fetchJson(url) {
 }
 const info = (t) => { $g("gv-info").textContent = t; };
 async function loadOverviewGraph() {
-  try { setGraph(await fetchJson("/graph")); } catch (err) { info("Error: " + err.message); }
+  try { setGraph(await fetchJson("/graph")); } catch (err) { info(t("graph.error", { msg: err.message })); }
 }
 async function loadEntityGraph(id) {
   try { setGraph(await fetchJson("/graph?depth=0&entity=" + encodeURIComponent(id))); await selectNode(id); }
-  catch (err) { info("Error: " + err.message); }
+  catch (err) { info(t("graph.error", { msg: err.message })); }
 }
 
 // ---- Dibujo (aplica los filtros sin volver al servidor) ----
@@ -140,8 +140,8 @@ function render() {
   }
   renderLegends();
   const hidden = S.nodes.size - nodes.length;
-  info(`${nodes.length} nodos · ${edges.length} relaciones` + (hidden && !S.path ? ` · ${hidden} ocultos por filtro` : "") +
-       " · clic = detalle · doble clic = expandir/colapsar");
+  info(t("graph.status", { n: nodes.length, r: edges.length }) + (hidden && !S.path ? t("graph.hidden_by_filter", { n: hidden }) : "") +
+       t("graph.hint_click"));
 }
 
 function renderLegends() {
@@ -159,7 +159,7 @@ function renderLegends() {
   const rels = [...new Set([...S.edges.values()].map((e) => e.type))].sort();
   // Todos / Ninguno: marca o desmarca de golpe todos los filtros de la fila.
   const bulk = (box, values, hidden) => {
-    for (const [label, show] of [["Todos", true], ["Ninguno", false]]) {
+    for (const [label, show] of [[t("graph.all"), true], [t("graph.none"), false]]) {
       const b = document.createElement("button");
       b.type = "button"; b.className = "btn bulk"; b.textContent = label; b.disabled = !!S.path;
       b.addEventListener("click", () => {
@@ -177,7 +177,7 @@ function renderLegends() {
 
 // ---- Panel de detalle ----
 function closeDetail() { $g("gv-detail").hidden = true; $g("gv-hint").hidden = false; }
-async function toggleExpand(id) { try { S.expanded.has(id) ? collapseNode(id) : await expandNode(id); if (S.selected === id) graphShowDetail(id); } catch (err) { info("Error: " + err.message); } }
+async function toggleExpand(id) { try { S.expanded.has(id) ? collapseNode(id) : await expandNode(id); if (S.selected === id) graphShowDetail(id); } catch (err) { info(t("graph.error", { msg: err.message })); } }
 async function selectNode(id) {
   S.selected = id; render();
   await graphShowDetail(id);
@@ -201,22 +201,22 @@ async function graphShowDetail(id) {
   box.hidden = false; box.replaceChildren(); $g("gv-hint").hidden = true;
   let d;
   try { d = await fetchJson("/graph/entity?id=" + encodeURIComponent(id)); }
-  catch (err) { box.textContent = "Error: " + err.message; return; }
+  catch (err) { box.textContent = t("graph.error", { msg: err.message }); return; }
   const add = (tag, text, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; box.appendChild(e); return e; };
   const head = add("h3", d.id); const badge = document.createElement("span");
   badge.className = "badge"; badge.textContent = d.type; badge.style.background = color(d.type); head.appendChild(badge);
   const bar = document.createElement("div"); bar.className = "detail-actions";
   const btn = (label, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.textContent = label; b.addEventListener("click", fn); bar.appendChild(b); };
-  btn(S.expanded.has(id) ? "Colapsar" : "Expandir", () => toggleExpand(id));
-  btn("Camino desde aquí", () => { $g("gv-from").value = id; });
-  btn("Camino hasta aquí", () => { $g("gv-to").value = id; });
-  btn("Cerrar", closeDetail);
+  btn(S.expanded.has(id) ? t("graph.collapse") : t("graph.expand"), () => toggleExpand(id));
+  btn(t("graph.path_from_here"), () => { $g("gv-from").value = id; });
+  btn(t("graph.path_to_here"), () => { $g("gv-to").value = id; });
+  btn(t("graph.close"), closeDetail);
   box.appendChild(bar);
   const attrs = Object.entries(d.attributes).filter(([, v]) => v && v.length);
-  if (attrs.length) { add("h4", "Atributos"); const dl = document.createElement("dl");
+  if (attrs.length) { add("h4", t("graph.attributes")); const dl = document.createElement("dl");
     for (const [k, v] of attrs) { const dt = document.createElement("dt"); dt.textContent = k; const dd = document.createElement("dd"); dd.textContent = [].concat(v).join(", ").slice(0, 400); dl.append(dt, dd); }
     box.appendChild(dl); }
-  if (d.sources.length) { add("h4", "Fuentes"); const ul = document.createElement("ul"); d.sources.forEach((s) => { const li = document.createElement("li"); li.textContent = s; ul.appendChild(li); }); box.appendChild(ul); }
+  if (d.sources.length) { add("h4", t("graph.sources")); const ul = document.createElement("ul"); d.sources.forEach((s) => { const li = document.createElement("li"); li.textContent = s; ul.appendChild(li); }); box.appendChild(ul); }
   const rels = (title, list, arrow) => {
     add("h4", `${title} (${list.length})`);
     const ul = document.createElement("ul"); ul.className = "rels";
@@ -228,27 +228,27 @@ async function graphShowDetail(id) {
     }
     box.appendChild(ul);
   };
-  rels("Relaciones salientes", d.outgoing, "out");
-  rels("Relaciones entrantes", d.incoming, "in");
+  rels(t("graph.rels_out"), d.outgoing, "out");
+  rels(t("graph.rels_in"), d.incoming, "in");
 }
 
 // ---- Camino entre dos entidades ----
 async function showPath() {
   const a = $g("gv-from").value.trim(), b = $g("gv-to").value.trim();
-  if (!a || !b) { info("Indica origen y destino del camino."); return; }
+  if (!a || !b) { info(t("graph.path_need_ends")); return; }
   try {
     const r = await fetchJson(`/graph/path?source=${encodeURIComponent(a)}&target=${encodeURIComponent(b)}`);
-    if (!r.found) { info(`No hay camino entre "${a}" y "${b}" (hasta 6 saltos).`); return; }
+    if (!r.found) { info(t("graph.path_not_found", { a, b })); return; }
     setGraph(r.graph, r.path);
-    info(`Camino (${r.path.length - 1} saltos${r.direction === "reverse" ? ", sentido inverso" : ""}): ` + r.path.join(" → "));
-  } catch (err) { info("Error: " + err.message); }
+    info(t("graph.path_found", { n: r.path.length - 1, rev: r.direction === "reverse" ? t("graph.path_reverse") : "" }) + r.path.join(" → "));
+  } catch (err) { info(t("graph.error", { msg: err.message })); }
 }
 
 // ---- Chat: subgrafo de la ultima respuesta ----
 function showChatGraph(g) {
   lastGraph = g;
   const link = $g("flow-graph-link");
-  if (g && g.nodes && g.nodes.length) { link.textContent = `Ver grafo de esta respuesta (${g.nodes.length} nodos) →`; link.hidden = false; }
+  if (g && g.nodes && g.nodes.length) { link.textContent = t("graph.view_answer_graph", { n: g.nodes.length }); link.hidden = false; }
   else link.hidden = true;
 }
 $g("flow-graph-link").addEventListener("click", () => { showView("graph"); setGraph(lastGraph); });

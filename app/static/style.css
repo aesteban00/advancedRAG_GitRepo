@@ -624,3 +624,20 @@ body.ontology-active .sidebar { display: none; }
 .pe-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
 .pe-msg { font-size: 0.82rem; }
 .pe-msg.err { color: #c0392b; } .pe-msg.warn { color: #8a5a00; } .pe-msg.ok { color: var(--green-dark); }
+
+/* ---- Panel izquierdo ocultable (chat) ---- */
+.side-toggle { background: none; border: 1px solid var(--border); border-radius: 8px; padding: 2px 9px; margin-left: 12px; cursor: pointer; color: var(--muted); font-size: 0.95rem; }
+.side-toggle[hidden] { display: none; }
+.side-toggle[aria-pressed="false"] { color: var(--green-dark); border-color: var(--green); }
+body.side-hidden:not(.explain-active) .sidebar { display: none; }
+
+/* ---- Selector de idioma (sustituye a PIPELINE) ---- */
+.lang-switch { display: flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; margin: 4px 0 12px; }
+.lang-switch button { flex: 1; background: #fff; border: 0; padding: 7px 8px; cursor: pointer; font-size: 0.85rem; color: var(--muted); }
+.lang-switch button + button { border-left: 1px solid var(--border); }
+.lang-switch button.active { background: var(--green); color: #fff; }
+
+/* ---- Secciones plegables del panel de flujo ---- */
+.flow-sec { margin-bottom: 12px; }
+.flow-sec > summary h2 { font-size: 1rem; }
+.flow-sec > .fold-body { margin-top: 8px; }

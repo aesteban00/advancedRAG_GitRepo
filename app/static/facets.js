@@ -11,9 +11,10 @@ async function fcCall(url, opts = {}) {
   return data;
 }
 const fcUser = () => encodeURIComponent(currentUser());
+// Claves i18n (se traducen con t() en el momento de uso, no al cargar el script)
 const FC_KIND = {
-  entity_ids: "Entidades del grafo (id)", entity_types: "Tipos de entidad", taxon: "Taxón de las entidades",
-  repo: "Repositorio de origen", metadata: "Campo de metadata", constant: "Valor fijo",
+  entity_ids: "fx.kind.entity_ids", entity_types: "fx.kind.entity_types", taxon: "fx.kind.taxon",
+  repo: "fx.kind.repo", metadata: "fx.kind.metadata", constant: "fx.kind.constant",
 };
 
 async function loadFacets() {
@@ -21,14 +22,14 @@ async function loadFacets() {
     FC = await fcCall("/facets");
     const admin = isAdmin();
     document.getElementById("fc-admin-note").hidden = admin;
-    document.getElementById("fc-list").innerHTML = `<table class="ot-table"><tr><th>Activa</th><th>Id</th><th>Origen del valor</th><th>Filtra en</th><th>Chunks</th><th></th></tr>` +
+    document.getElementById("fc-list").innerHTML = `<table class="ot-table"><tr><th>${t("fx.col.active")}</th><th>${t("fx.col.id")}</th><th>${t("fx.col.source")}</th><th>${t("fx.col.filters")}</th><th>${t("fx.col.chunks")}</th><th></th></tr>` +
       FC.facets.map((f) => `<tr><td><input type="checkbox" data-toggle="${fcEsc(f.id)}" ${f.enabled ? "checked" : ""} ${admin ? "" : "disabled"}></td>
         <td><b>${fcEsc(f.id)}</b><br><small>${fcEsc(f.label)}</small></td>
-        <td>${FC_KIND[f.rule.kind]}${f.rule.field ? " · " + fcEsc(f.rule.field) : ""}${f.rule.kind === "constant" ? " = " + fcEsc(f.rule.value) : ""}${f.rule.types.length ? "<br><small>" + fcEsc(f.rule.types.join(", ")) + "</small>" : ""}</td>
+        <td>${t(FC_KIND[f.rule.kind])}${f.rule.field ? " · " + fcEsc(f.rule.field) : ""}${f.rule.kind === "constant" ? " = " + fcEsc(f.rule.value) : ""}${f.rule.types.length ? "<br><small>" + fcEsc(f.rule.types.join(", ")) + "</small>" : ""}</td>
         <td>${f.vector ? "vector" : ""} ${f.bm25 ? "BM25" : ""}</td><td>${f.chunks}</td>
-        <td>${admin ? `<button type="button" class="btn" data-fcdel="${fcEsc(f.id)}" title="Borrar definición y quitarla de los chunks">×</button>` : ""}</td></tr>`).join("") + "</table>";
+        <td>${admin ? `<button type="button" class="btn" data-fcdel="${fcEsc(f.id)}" title="${t("fx.delete.title")}">×</button>` : ""}</td></tr>`).join("") + "</table>";
     document.getElementById("fc-form").hidden = !admin;
-    document.getElementById("fc-kind").innerHTML = FC.kinds.map((k) => `<option value="${k}">${FC_KIND[k]}</option>`).join("");
+    document.getElementById("fc-kind").innerHTML = FC.kinds.map((k) => `<option value="${k}">${t(FC_KIND[k])}</option>`).join("");
   } catch (e) { fcMsg(e.message, true); }
 }
 
@@ -42,7 +43,7 @@ async function fcJob(job_id) {
   }
 }
 async function fcRun(fn) {
-  try { fcMsg("Trabajando…"); await fn(); fcMsg("Hecho. Los índices no se han modificado."); loadFacets(); }
+  try { fcMsg(t("fx.working")); await fn(); fcMsg(t("fx.done")); loadFacets(); }
   catch (e) { fcMsg(e.message, true); }
 }
 
@@ -52,7 +53,7 @@ document.getElementById("fc-list").addEventListener("change", (e) => {
 });
 document.getElementById("fc-list").addEventListener("click", (e) => {
   const id = e.target.dataset.fcdel;
-  if (!id || !confirm(`¿Borrar la faceta «${id}» y quitarla de todos los chunks? (No se toca ningún índice)`)) return;
+  if (!id || !confirm(t("fx.confirm.delete", { id }))) return;
   fcRun(async () => { const { job_id } = await fcCall(`/facets/${id}?user_id=${fcUser()}`, { method: "DELETE" }); await fcJob(job_id); });
 });
 document.getElementById("fc-add").addEventListener("click", () => {

@@ -4,14 +4,14 @@ let exCatalog = null;
 let exSelected = null;
 
 const EX_HINT = {
-  aggregate: "Compass → Aggregations → elige la colección → pega el array de etapas.",
-  find: "Compass → Find → elige la colección → pega el filtro en el campo Filter.",
-  createSearchIndex: "Compass → Indexes → Search Indexes → Create → JSON → pega la definición.",
-  insert: "Ejemplo de documento que escribe la aplicación (sirve para ver su forma en Compass).",
-  update: "Ejemplo de escritura que hace la aplicación. Se ejecuta desde la app, no en Compass.",
-  atlas: "Paso que ejecuta Atlas (no es una llamada de la app).",
-  local: "Paso sin consulta a MongoDB.", llm: "Paso del modelo de lenguaje (no MongoDB).",
-  agent: "Servicio de memoria de Agent Engine (no es una llamada directa).",
+  aggregate: "explain.hint.aggregate",
+  find: "explain.hint.find",
+  createSearchIndex: "explain.hint.createSearchIndex",
+  insert: "explain.hint.insert",
+  update: "explain.hint.update",
+  atlas: "explain.hint.atlas",
+  local: "explain.hint.local", llm: "explain.hint.llm",
+  agent: "explain.hint.agent",
 };
 
 async function loadExplain() {
@@ -19,7 +19,7 @@ async function loadExplain() {
   try {
     exCatalog = await apiJson(`/explain?user_id=${encodeURIComponent(currentUser())}&question=${encodeURIComponent(q)}&facets=${encodeURIComponent(JSON.stringify(cfSelected()))}`);
   } catch (err) {
-    document.getElementById("explain-status").textContent = "Error: " + err.message;
+    document.getElementById("explain-status").textContent = t("explain.error", { msg: err.message });
     return;
   }
   renderStatus(exCatalog.status);
@@ -33,12 +33,12 @@ function renderStatus(st) {
   const box = document.getElementById("explain-status");
   box.replaceChildren();
   const chip = (k, v) => { const c = exEl("span", "chip"); c.append(exEl("b", "", k + " "), document.createTextNode(String(v))); box.appendChild(c); };
-  chip("BBDD", st.db); chip("Ingesta", st.strategy); chip("Embedding", st.embedding);
-  chip("Trozo", `${st.chunk[0]}/${st.chunk[1]}`); chip("Recuperación", st.retrieval); chip("Búsqueda", st.search_mode);
-  chip("Top K", st.top_k); chip("Profundidad", st.graph_depth); chip("LLM chat", st.chat_model); chip("Usuario", st.user);
+  chip(t("explain.chip.db"), st.db); chip(t("explain.chip.strategy"), st.strategy); chip("Embedding", st.embedding);
+  chip(t("explain.chip.chunk"), `${st.chunk[0]}/${st.chunk[1]}`); chip(t("explain.chip.retrieval"), st.retrieval); chip(t("explain.chip.search"), st.search_mode);
+  chip("Top K", st.top_k); chip(t("explain.chip.depth"), st.graph_depth); chip("LLM chat", st.chat_model); chip(t("explain.chip.user"), st.user);
   if (st.counts && !st.counts.error) {
-    chip("chunks", st.counts.chunks_auto + st.counts.chunks_context + st.counts.chunks_multimodal);
-    chip("entidades", st.counts.entidades);
+    chip(t("explain.chip.chunks"), st.counts.chunks_auto + st.counts.chunks_context + st.counts.chunks_multimodal);
+    chip(t("explain.chip.entities"), st.counts.entidades);
   }
 }
 
@@ -97,7 +97,7 @@ async function openCode(path) {
   document.getElementById("code-close").focus();
   try {
     const src = await apiJson("/explain/source?path=" + encodeURIComponent(path));
-    title.textContent = `${src.path} · ${src.mongo_lines} líneas de MongoDB · ${src.memory_lines} de Agent Engine Memory`;
+    title.textContent = t("explain.code_title", { path: src.path, mongo: src.mongo_lines, memory: src.memory_lines });
     let first = null;
     for (const l of src.lines) {
       const row = exEl("div", "cl" + (l.mongo ? " mg" : "") + (l.memory ? " am" : ""));
@@ -106,7 +106,7 @@ async function openCode(path) {
       if ((l.mongo || l.memory) && !first) first = row;
     }
     if (first && first.scrollIntoView) first.scrollIntoView({ block: "center" });
-  } catch (err) { box.textContent = "Error: " + err.message; }
+  } catch (err) { box.textContent = t("explain.error", { msg: err.message }); }
 }
 const closeCode = () => { document.getElementById("code-modal").hidden = true; };
 document.getElementById("code-close").addEventListener("click", closeCode);
@@ -122,7 +122,7 @@ function showDetail(s) {
   d.appendChild(exEl("p", "", s.summary));
   if (s.files && s.files.length) {
     const fw = exEl("div", "files");
-    fw.appendChild(exEl("div", "files-title", "Script" + (s.files.length > 1 ? "s" : "") + " (pulsa para ver el código)"));
+    fw.appendChild(exEl("div", "files-title", t(s.files.length > 1 ? "explain.files_many" : "explain.files_one")));
     for (const f of s.files) {
       const b = exEl("button", "file-chip", f);
       b.type = "button";
@@ -133,31 +133,31 @@ function showDetail(s) {
   }
   const meta = exEl("dl", "meta");
   const row = (k, v) => { if (v) meta.append(exEl("dt", "", k), exEl("dd", "", v)); };
-  row("Base de datos", s.db);
-  row("Colección", s.collection);
-  row("Nota", s.note);
+  row(t("explain.meta.db"), s.db);
+  row(t("explain.meta.collection"), s.collection);
+  row(t("explain.meta.note"), s.note);
   d.appendChild(meta);
   if (s.code !== null && s.code !== undefined) {
     const text = JSON.stringify(s.code, null, 2);
     const bar = exEl("div", "code-bar");
-    const copy = exEl("button", "btn", "Copiar");
+    const copy = exEl("button", "btn", t("explain.copy"));
     copy.type = "button";
     copy.addEventListener("click", async () => {
-      try { await navigator.clipboard.writeText(text); copy.textContent = "Copiado ✓"; }
-      catch (e) { copy.textContent = "No se pudo copiar"; }
-      setTimeout(() => (copy.textContent = "Copiar"), 1500);
+      try { await navigator.clipboard.writeText(text); copy.textContent = t("explain.copied"); }
+      catch (e) { copy.textContent = t("explain.copy_fail"); }
+      setTimeout(() => (copy.textContent = t("explain.copy")), 1500);
     });
-    bar.append(exEl("span", "hint", EX_HINT[s.kind] || ""), copy);
+    bar.append(exEl("span", "hint", EX_HINT[s.kind] ? t(EX_HINT[s.kind]) : ""), copy);
     d.appendChild(bar);
     d.appendChild(exEl("pre", "code", text));
-    if (s.kind === "aggregate" && !s.runnable) d.appendChild(exEl("p", "warn", "Sustituye los marcadores <…> por valores reales antes de ejecutarlo."));
+    if (s.kind === "aggregate" && !s.runnable) d.appendChild(exEl("p", "warn", t("explain.warn_placeholders")));
   }
 }
 
 // Panel izquierdo en esta pestaña: aviso inicial hasta que se pulsa una caja.
 (function initDetail() {
   const d = document.getElementById("explain-detail");
-  d.replaceChildren(exEl("p", "status", "Pulsa un paso de la pestaña para ver aquí su llamada a MongoDB, lista para copiar en MongoDB Compass."));
+  d.replaceChildren(exEl("p", "status", t("explain.intro")));
 })();
 document.getElementById("explain-refresh").addEventListener("click", loadExplain);
 document.getElementById("explain-q").addEventListener("keydown", (e) => { if (e.key === "Enter") loadExplain(); });

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Motor Cognitivo (KB) · MongoDB Atlas</title>
-  <link rel="stylesheet" href="/static/style.css?v=70" />
+  <link rel="stylesheet" href="/static/style.css?v=71" />
 </head>
 <body>
   <!-- Barra superior (estilo consola Atlas) -->
@@ -13,6 +13,8 @@
     <div class="crumbs">
       <span><small>PROYECTO</small>Documentos + Repos GitHub</span>
     </div>
+    <!-- Mostrar / ocultar el panel izquierdo (usuario y documentos) -->
+    <button type="button" id="side-toggle" class="side-toggle" data-i18n-title="side.toggle" title="Mostrar u ocultar el panel de usuario y documentos" aria-pressed="true">☰</button>
     <nav class="main-tabs">
       <button type="button" data-view="chat" class="active">Chat</button>
       <button type="button" data-view="graph">Grafo</button>
@@ -30,8 +32,12 @@
       <aside class="explain-detail" id="explain-detail">
             <p class="status">Pulsa un paso para ver la llamada real a MongoDB que hace la aplicación, lista para copiar en MongoDB Compass.</p>
           </aside>
-      <div class="nav-title">PIPELINE</div>
-      <div class="nav-note" id="pipeline-note"></div>
+      <!-- Idioma de la interfaz (sustituye al antiguo PIPELINE) -->
+      <div class="nav-title" data-i18n="lang.title">Idioma</div>
+      <div class="lang-switch" role="group" data-i18n-aria="lang.aria" aria-label="Idioma de la interfaz">
+        <button type="button" data-lang-btn="es">Español</button>
+        <button type="button" data-lang-btn="en">English</button>
+      </div>
 
       <!-- Historial de sesiones (hilos), como en ChatGPT -->
       <div class="nav-title">USUARIO</div>
@@ -102,14 +108,23 @@
       <!-- Panel derecho: flujo (arriba) + grafo (abajo) -->
       <aside class="flow" id="flow-panel">
         <div class="flow-top">
-          <h2>Flujo de la petición</h2>
-          <ol id="flow-steps" class="flow-steps"></ol>
-          <div id="flow-summary" class="flow-summary"></div>
-          <div id="chunks-box" class="chunks-box"></div>
-          <p id="flow-empty" class="status">Haz una pregunta para ver por dónde pasa.</p>
-          <button type="button" id="flow-graph-link" class="btn" hidden></button>
-          <h3>Tokens LLM del turno</h3>
-          <div id="token-box" class="token-box"><span class="status">Sin datos.</span></div>
+          <!-- Cada sección se puede plegar: clic en el título -->
+          <details class="fold flow-sec" id="flow-sec-steps" open>
+            <summary><h2>Flujo de la petición</h2></summary>
+            <div class="fold-body">
+              <ol id="flow-steps" class="flow-steps"></ol>
+              <div id="flow-summary" class="flow-summary"></div>
+              <div id="chunks-box" class="chunks-box"></div>
+              <p id="flow-empty" class="status">Haz una pregunta para ver por dónde pasa.</p>
+              <button type="button" id="flow-graph-link" class="btn" hidden></button>
+            </div>
+          </details>
+          <details class="fold flow-sec" id="flow-sec-tokens" open>
+            <summary><h2>Tokens LLM del turno</h2></summary>
+            <div class="fold-body">
+              <div id="token-box" class="token-box"><span class="status">Sin datos.</span></div>
+            </div>
+          </details>
         </div>
       </aside>
       </section>
@@ -378,13 +393,21 @@
     </main>
   </div>
 
-  <script src="/static/graph.js?v=70"></script>
-  <script src="/static/explain.js?v=70"></script>
-  <script src="/static/ontology.js?v=70"></script>
-  <script src="/static/prompts.js?v=70"></script>
-  <script src="/static/chatfacets.js?v=70"></script>
-  <script src="/static/facets.js?v=70"></script>
-  <script src="/static/autoembed.js?v=70"></script>
-  <script src="/static/app.js?v=70"></script>
+  <script src="/static/i18n.js?v=71"></script>
+  <script src="/static/i18n_html.js?v=71"></script>
+  <script src="/static/i18n_app.js?v=71"></script>
+  <script src="/static/i18n_explain.js?v=71"></script>
+  <script src="/static/i18n_graph.js?v=71"></script>
+  <script src="/static/i18n_ontology.js?v=71"></script>
+  <script src="/static/i18n_extras.js?v=71"></script>
+  <script src="/static/graph.js?v=71"></script>
+  <script src="/static/explain.js?v=71"></script>
+  <script src="/static/ontology.js?v=71"></script>
+  <script src="/static/prompts.js?v=71"></script>
+  <script src="/static/chatfacets.js?v=71"></script>
+  <script src="/static/facets.js?v=71"></script>
+  <script src="/static/autoembed.js?v=71"></script>
+  <script src="/static/app.js?v=71"></script>
+  <script src="/static/layout.js?v=71"></script>
 </body>
 </html>

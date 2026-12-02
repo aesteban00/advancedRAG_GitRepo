@@ -32,7 +32,7 @@ function loadAutoembed() {
     img.className = "ae-img";
     img.alt = file;
     img.addEventListener("load", aeApplyZoom);
-    img.addEventListener("error", () => { host.textContent = "No se pudo cargar " + file + " (¿está en interna/esquemas/?)"; });
+    img.addEventListener("error", () => { host.textContent = t("ae.loadfail", { file }); });
     img.src = "/diagrams/" + encodeURIComponent(file);
     host.appendChild(img);
   }

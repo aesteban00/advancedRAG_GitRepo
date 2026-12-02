@@ -15,7 +15,7 @@ async function peCall(url, opts = {}) {
 async function peOpen(llm, e) {
   if (e) e.preventDefault();
   PE_LLM = llm;
-  document.getElementById("prompt-title").textContent = llm === "chat" ? "Prompts del LLM de chat" : "Prompts del LLM de grafo";
+  document.getElementById("prompt-title").textContent = llm === "chat" ? t("pe.title.chat") : t("pe.title.graph");
   peModal().hidden = false;
   await peRender();
   document.getElementById("prompt-close").focus();
@@ -23,26 +23,26 @@ async function peOpen(llm, e) {
 
 async function peRender() {
   const body = document.getElementById("prompt-body");
-  body.replaceChildren(peEl("p", "status", "Cargando…"));
+  body.replaceChildren(peEl("p", "status", t("pe.loading")));
   try {
     const v = await peCall("/prompts?llm=" + PE_LLM);
     const admin = isAdmin();
     body.replaceChildren();
     body.appendChild(peEl("p", "status", admin
-      ? "Modo administrador: puedes editar cada prompt. Los cambios se aplican a la siguiente pregunta" + (PE_LLM === "graph" ? " o ingesta." : ".")
-      : "Solo lectura. Entra como administrador para editarlos."));
+      ? (PE_LLM === "graph" ? t("pe.admin.graph") : t("pe.admin.chat"))
+      : t("pe.readonly")));
     v.prompts.forEach((p) => {
       const sec = peEl("div", "pe-sec");
       const h = peEl("h3", "", p.title);
-      h.appendChild(peEl("span", "pe-badge" + (p.overridden ? " on" : ""), p.overridden ? "editado" : "por defecto"));
+      h.appendChild(peEl("span", "pe-badge" + (p.overridden ? " on" : ""), p.overridden ? t("pe.edited") : t("pe.default")));
       sec.append(h, peEl("p", "status", p.hint));
       const ta = Object.assign(document.createElement("textarea"), { className: "pe-text", value: p.text, readOnly: !admin, spellcheck: false });
       sec.appendChild(ta);
       const msg = peEl("span", "pe-msg");
       if (admin) {
         const act = peEl("div", "pe-actions");
-        const save = peEl("button", "btn primary", "Guardar");
-        const reset = peEl("button", "btn", "Restaurar por defecto");
+        const save = peEl("button", "btn primary", t("pe.save"));
+        const reset = peEl("button", "btn", t("pe.reset"));
         reset.disabled = !p.overridden;
         save.type = reset.type = "button";
         save.addEventListener("click", async () => {
@@ -50,23 +50,23 @@ async function peRender() {
             const r = await peCall("/prompts/" + p.key, { method: "PUT", body: JSON.stringify({ text: ta.value, user_id: currentUser() }) });
             await peRender();
             const m = document.querySelector(`[data-pk="${p.key}"]`);
-            if (m) { m.className = "pe-msg " + (r.warnings.length ? "warn" : "ok"); m.textContent = "Guardado." + (r.warnings.length ? " Avisos: " + r.warnings.join(" · ") : ""); }
+            if (m) { m.className = "pe-msg " + (r.warnings.length ? "warn" : "ok"); m.textContent = t("pe.saved") + (r.warnings.length ? t("pe.warnings", { w: r.warnings.join(" · ") }) : ""); }
           } catch (err) { msg.className = "pe-msg err"; msg.textContent = err.message; }
         });
         reset.addEventListener("click", async () => {
-          if (!confirm("¿Restaurar el prompt por defecto del código? Se pierde lo editado.")) return;
+          if (!confirm(t("pe.confirm.reset"))) return;
           try { await peCall(`/prompts/${p.key}?user_id=${encodeURIComponent(currentUser())}`, { method: "DELETE" }); await peRender(); }
           catch (err) { msg.className = "pe-msg err"; msg.textContent = err.message; }
         });
         msg.dataset.pk = p.key;
         act.append(save, reset, msg);
-        if (p.updated_by) act.appendChild(peEl("span", "status", `Última edición: ${p.updated_by}`));
+        if (p.updated_by) act.appendChild(peEl("span", "status", t("pe.lastedit", { by: p.updated_by })));
         sec.appendChild(act);
       }
       body.appendChild(sec);
     });
-    if (PE_LLM === "chat") body.appendChild(peEl("p", "status", `Etiquetas de origen: ${v.tags.join(" · ")}. Si el contexto interno no basta, el modelo termina con «${v.offer}»; un «sí» en el turno siguiente activa el prompt 2.`));
-  } catch (err) { body.replaceChildren(peEl("p", "status", "Error: " + err.message)); }
+    if (PE_LLM === "chat") body.appendChild(peEl("p", "status", t("pe.tags", { tags: v.tags.join(" · "), offer: v.offer })));
+  } catch (err) { body.replaceChildren(peEl("p", "status", t("pe.error", { msg: err.message }))); }
 }
 
 const peClose = () => { peModal().hidden = true; };

@@ -28,10 +28,10 @@ function renderUserSelect() {
   // Usuarios con datos (servidor) + creados aqui aunque aun no tengan datos + el activo.
   for (const u of [...new Set([...knownUsers.keys(), ...savedUsers(), activeUser])].filter((x) => x !== ADMIN).sort()) {
     const s = knownUsers.get(u);
-    userInput.add(new Option(s ? `${u} · ${s.files} docs · ${s.repos} repos` : `${u} · (nuevo)`, u));
+    userInput.add(new Option(s ? `${u} · ${s.files} docs · ${s.repos} repos` : `${u} · ${t("app.user_new")}`, u));
   }
-  if (adminEnabled) userInput.add(new Option("admin · administrador", ADMIN));
-  userInput.add(new Option("+ Nuevo usuario…", NEW_USER));
+  if (adminEnabled) userInput.add(new Option(t("app.admin_label"), ADMIN));
+  userInput.add(new Option(t("app.new_user"), NEW_USER));
   userInput.value = activeUser;
   document.getElementById("admin-note").hidden = !isAdmin();
 }
@@ -67,9 +67,9 @@ function showNewUser(show) {
 function switchUser(u) { activeUser = u; renderUserSelect(); saveIds(); loadDocuments(); loadChatFacets(); openThread(newThreadId()); }
 function createUser() {
   const name = document.getElementById("user-new-name").value.trim();
-  if (name.toLowerCase() === ADMIN) { document.getElementById("user-msg").textContent = "«admin» es un nombre reservado."; return; }
+  if (name.toLowerCase() === ADMIN) { document.getElementById("user-msg").textContent = t("app.reserved_name"); return; }
   if (!USER_RE.test(name)) {
-    document.getElementById("user-msg").textContent = "Usa 1-40 caracteres: letras, números, _ . @ - (empezando por letra o número).";
+    document.getElementById("user-msg").textContent = t("app.user_rule");
     return;
   }
   rememberUser(name); showNewUser(false); switchUser(name);
@@ -117,7 +117,7 @@ const visToggle = document.getElementById("visibility-toggle");
 visToggle.addEventListener("click", () => {
   visibility = visibility === "public" ? "private" : "public";
   visToggle.dataset.visibility = visibility;
-  visToggle.textContent = visibility === "public" ? "Público" : "Privado";
+  visToggle.textContent = visibility === "public" ? t("app.vis_public") : t("app.vis_private");
 });
 
 // --- Lista de documentos (pestañas Publicos / Mis privados) ---
@@ -133,7 +133,7 @@ const isMine = (d) => d.owner === currentUser() || (isAdmin() && d.visibility ==
 function updateDeleteButton() {
   const n = selected.size;
   const btn = document.getElementById("doc-delete");
-  btn.textContent = `Eliminar (${n})`;
+  btn.textContent = t("app.delete_btn", { n });
   btn.disabled = n === 0;
   const mine = docs[activeTab].filter(isMine);
   const all = document.getElementById("doc-select-all");
@@ -149,7 +149,7 @@ function renderDocuments() {
   if (!items.length) {
     const li = document.createElement("li");
     li.className = "empty";
-    li.textContent = activeTab === "public" ? "Aún no hay documentos públicos." : "No tienes documentos privados.";
+    li.textContent = activeTab === "public" ? t("app.no_public_docs") : t("app.no_private_docs");
     list.appendChild(li);
     return;
   }
@@ -159,16 +159,16 @@ function renderDocuments() {
     cb.type = "checkbox";
     cb.checked = selected.has(docKey(d));
     cb.disabled = !isMine(d);
-    if (cb.disabled) cb.title = isAdmin() ? "Es privado: solo su propietario puede eliminarlo"
-                                          : `Solo su propietario (${d.owner}) puede eliminarlo: cambia el usuario`;
+    if (cb.disabled) cb.title = isAdmin() ? t("app.own_only_admin")
+                                          : t("app.own_only", { owner: d.owner });
     cb.addEventListener("change", () => {
       cb.checked ? selected.add(docKey(d)) : selected.delete(docKey(d));
       updateDeleteButton();
     });
     const txt = document.createElement("span");
     txt.textContent = d.kind === "repo"
-      ? `${d.source} · repo GitHub${d.language ? " · " + d.language : ""} · ${d.chunks} chunks de docs · por ${d.owner}`
-      : `${d.source} · ${d.chunks} chunks · subido por ${d.owner}`;
+      ? t("app.doc_repo", { source: d.source, lang: d.language ? " · " + d.language : "", chunks: d.chunks, owner: d.owner })
+      : t("app.doc_file", { source: d.source, chunks: d.chunks, owner: d.owner });
     li.append(cb, txt);
     list.appendChild(li);
   }
@@ -186,12 +186,12 @@ async function deleteSelected() {
   if (!items.length) return;
   const names = items.map((i) => (i.kind === "repo" ? "[repo] " : "") + i.source).join("\n");
   const others = isAdmin() ? [...docs.public, ...docs.private].filter((d) => selected.has(docKey(d)) && d.owner !== ADMIN).length : 0;
-  const warn = others ? `\n\nATENCIÓN: ${others} elemento(s) pertenecen a OTROS usuarios (modo administrador).` : "";
-  if (!confirm(`¿Eliminar ${items.length} elemento(s)?\n\n${names}${warn}\n\nSe borran sus fragmentos y lo que solo ellos aportaron al grafo. No se puede deshacer.`)) return;
+  const warn = others ? "\n\n" + t("app.delete_others_warn", { n: others }) : "";
+  if (!confirm(t("app.confirm_delete", { n: items.length, names, warn }))) return;
   const status = document.getElementById("doc-status");
   const btn = document.getElementById("doc-delete");
   btn.disabled = true;
-  status.className = "doc-status"; status.textContent = "Eliminando…";
+  status.className = "doc-status"; status.textContent = t("app.deleting");
   try {
     const { results } = await apiJson("/documents/delete", {
       method: "POST", headers: { "Content-Type": "application/json", ...adminHeaders() },
@@ -201,10 +201,10 @@ async function deleteSelected() {
     const sum = (k) => ok.reduce((n, r) => n + (r[k] || 0), 0);
     status.replaceChildren();
     const line = (cls, text) => { const p = document.createElement("div"); p.className = cls; p.textContent = text; status.appendChild(p); };
-    if (ok.length) line("ok", `Eliminados ${ok.length} · ${sum("chunks_deleted")} fragmentos · ${sum("entities_deleted")} entidades · ${sum("edges_removed")} relaciones`);
+    if (ok.length) line("ok", t("app.deleted", { n: ok.length, c: sum("chunks_deleted"), e: sum("entities_deleted"), r: sum("edges_removed") }));
     bad.forEach((r) => line("error", `${r.source}: ${r.error}`));
   } catch (err) {
-    status.className = "doc-status error"; status.textContent = "Error: " + err.message;
+    status.className = "doc-status error"; status.textContent = t("app.error", { m: err.message });
   }
   selected.clear();
   loadDocuments(); loadStatus(); loadOverviewGraph(); loadUsers();
@@ -225,25 +225,27 @@ async function loadDocuments() {
   renderDocuments();
 }
 
-document.querySelectorAll(".tab").forEach((t) =>
-  t.addEventListener("click", () => {
-    activeTab = t.dataset.tab;
-    document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === t));
+document.querySelectorAll(".tab").forEach((tab) =>
+  tab.addEventListener("click", () => {
+    activeTab = tab.dataset.tab;
+    document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === tab));
     renderDocuments();
   })
 );
 
 // Utilidad: agrega un mensaje al cuadro de chat.
 // Etiqueta de ORIGEN de cada respuesta (debe quedar claro si viene de dentro o de fuera).
+// Valor: [clave i18n de la etiqueta, clase CSS]. La etiqueta se resuelve con t() al pintarla.
 const ORIGINS = {
-  internal: ["Conocimiento interno", "o-internal"],
-  partial: ["Interno · parcial", "o-partial"],
-  none: ["Sin información interna", "o-none"],
-  external: ["Fuente externa", "o-external"],
-  memory: ["Memoria de conversaciones", "o-memory"],
+  internal: ["app.origin_internal", "o-internal"],
+  partial: ["app.origin_partial", "o-partial"],
+  none: ["app.origin_none", "o-none"],
+  external: ["app.origin_external", "o-external"],
+  memory: ["app.origin_memory", "o-memory"],
 };
 // Quita la primera linea si es una etiqueta de origen entre corchetes, p. ej. "[Conocimiento interno]".
-// Las citas [fuente · pág. N] del cuerpo no se tocan.
+// Las etiquetas que escribe el SERVIDOR en el texto de la respuesta estan en español (dato, no UI): por eso
+// esta expresion regular no se traduce. Las citas [fuente · pág. N] del cuerpo no se tocan.
 const ORIGIN_TAG_RE = /^\s*\[(Conocimiento interno|Interno · parcial|Sin información interna|Fuente externa[^\]]*|Memoria de conversaciones[^\]]*)\]\s*/;
 function stripOriginTag(text) { return (text || "").replace(ORIGIN_TAG_RE, ""); }
 function addMessage(role, text, memory = null, documents = null, origin = "") {
@@ -256,9 +258,9 @@ function addMessage(role, text, memory = null, documents = null, origin = "") {
   //  - episodic/semantic: recuerdos consolidados de conversaciones pasadas
   if (memory) {
     const flags = [
-      ["stm", "Memoria corta (esta conversación)"],
-      ["episodic", "Memoria episódica (conversaciones pasadas)"],
-      ["semantic", "Memoria semántica (hechos aprendidos)"],
+      ["stm", t("app.mem_stm")],
+      ["episodic", t("app.mem_episodic")],
+      ["semantic", t("app.mem_semantic")],
     ];
     const wrap = document.createElement("div");
     for (const [key, label] of flags) {
@@ -276,17 +278,17 @@ function addMessage(role, text, memory = null, documents = null, origin = "") {
     const tag = document.createElement("span");
     if (documents > 0) {
       tag.className = "mem-flag db";
-      tag.textContent = `BBDD (Atlas): ${documents} fragmentos`;
+      tag.textContent = t("app.db_frags", { n: documents });
     } else if (!wrap.children.length) {
       tag.className = "mem-flag llm";
-      tag.textContent = "Solo LLM (sin memoria ni BBDD)";
+      tag.textContent = t("app.llm_only");
     }
     if (tag.className) wrap.appendChild(tag);
   }
   if (ORIGINS[origin]) {
     const o = document.createElement("span");
     o.className = "origin-badge " + ORIGINS[origin][1];
-    o.textContent = ORIGINS[origin][0];
+    o.textContent = t(ORIGINS[origin][0]);
     div.prepend(o);
   }
   const body = document.createElement("div");
@@ -303,7 +305,7 @@ const memoryToggle = document.getElementById("memory-toggle");
 memoryToggle.addEventListener("click", () => {
   if (!memoryAvailable) return; // si no hay memoria, no se puede alternar
   useMemory = !useMemory;
-  memoryToggle.textContent = useMemory ? "Memoria: ON" : "Memoria: OFF";
+  memoryToggle.textContent = useMemory ? t("app.mem_on") : t("app.mem_off");
   memoryToggle.setAttribute("aria-pressed", useMemory);
 });
 
@@ -321,7 +323,7 @@ async function initMemoryToggle() {
   if (!memoryAvailable) {
     useMemory = false;
     memoryToggle.disabled = true;
-    memoryToggle.textContent = "Memoria: no disponible";
+    memoryToggle.textContent = t("app.mem_na");
     memoryToggle.setAttribute("aria-pressed", "false");
   }
 }
@@ -368,7 +370,7 @@ document.getElementById("chat-form").addEventListener("submit", async (e) => {
       }
     }
   } catch (err) {
-    addMessage("assistant", "Error: " + err.message);
+    addMessage("assistant", t("app.error", { m: err.message }));
   }
 });
 
@@ -379,7 +381,7 @@ const ICONS = { running: "", done: "✓", error: "!", skipped: "–" };
 function showTokens(tokens, steps) {
   const box = document.getElementById("token-box");
   if (!tokens || !tokens.total) {
-    box.innerHTML = '<span class="status">Este turno no consumió tokens.</span>';
+    box.innerHTML = `<span class="status">${t("app.tokens_none")}</span>`;
     return;
   }
   const row = (k, v, cls = "") => `<div class="row ${cls}"><span>${k}</span><span>${v}</span></div>`;
@@ -387,7 +389,7 @@ function showTokens(tokens, steps) {
   for (const st of steps || []) {
     if (st.tokens) html += row(st.label.replace(/^LLM · /, ""), `${st.tokens.prompt} → ${st.tokens.completion}`);
   }
-  html += row("entrada", tokens.prompt) + row("salida", tokens.completion) + row("total", tokens.total, "total");
+  html += row(t("app.tok_input"), tokens.prompt) + row(t("app.tok_output"), tokens.completion) + row(t("app.tok_total"), tokens.total, "total");
   box.innerHTML = html;
 }
 
@@ -397,7 +399,7 @@ function showChunks(chunks) {
   box.replaceChildren();
   if (!chunks || !chunks.length) return;
   const det = document.createElement("details"); det.open = true;
-  const sum = document.createElement("summary"); sum.textContent = `Fragmentos recuperados (${chunks.length})`; det.appendChild(sum);
+  const sum = document.createElement("summary"); sum.textContent = t("app.chunks_found", { n: chunks.length }); det.appendChild(sum);
   for (const c of chunks) {
     const row = document.createElement("div"); row.className = "chunk";
     const head = document.createElement("div"); head.className = "chunk-head";
@@ -420,7 +422,7 @@ function resetFlow() {
   document.getElementById("flow-steps").innerHTML = "";
   document.getElementById("flow-summary").innerHTML = "";
   document.getElementById("flow-empty").style.display = "none";
-  document.getElementById("token-box").innerHTML = '<span class="status">Sin datos.</span>';
+  document.getElementById("token-box").innerHTML = `<span class="status">${t("app.no_data")}</span>`;
   document.getElementById("chunks-box").replaceChildren();
 }
 
@@ -460,11 +462,11 @@ function updateStep(ev) {
 function showOrigin(memory, documents) {
   const fromMemory = memory.stm + memory.episodic + memory.semantic > 0;
   const parts = [];
-  if (fromMemory) parts.push("Memoria");
-  if (documents > 0) parts.push("BBDD");
+  if (fromMemory) parts.push(t("app.src_mem"));
+  if (documents > 0) parts.push(t("app.src_db"));
   const el = document.createElement("div");
   el.className = "origin";
-  el.textContent = "Origen del contexto: " + (parts.length ? parts.join(" + ") : "solo LLM");
+  el.textContent = t("app.origin_ctx", { src: parts.length ? parts.join(" + ") : t("app.src_llm") });
   document.getElementById("flow-summary").appendChild(el);
 }
 
@@ -474,7 +476,7 @@ function showFacets(ff) {
   const el = document.createElement("div");
   el.className = "origin";
   const vals = Object.entries(ff.values || {}).map(([k, v]) => `${k}: ${v.slice(0, 6).join(", ")}${v.length > 6 ? "…" : ""}`).join(" · ");
-  el.textContent = "Filtro por facetas: " + (vals || "ninguno (se buscó en todo el corpus)") + (ff.fallback ? " · sin resultados suficientes, se repitió sin filtro" : "");
+  el.textContent = t("app.facet_filter", { f: vals || t("app.facet_none") }) + (ff.fallback ? t("app.facet_fallback") : "");
   document.getElementById("flow-summary").appendChild(el);
 }
 
@@ -484,7 +486,7 @@ let userBubble = null;
 // Hace clicable una pregunta para ver su flujo en el panel derecho.
 function attachFlow(bubble, flowId) {
   bubble.classList.add("has-flow");
-  bubble.title = "Ver el flujo de esta petición";
+  bubble.title = t("app.flow_hover");
   bubble.addEventListener("click", () => showFlow(flowId, bubble));
 }
 
@@ -502,7 +504,7 @@ async function loadSessions() {
   if (!sessions.length) {
     const li = document.createElement("li");
     li.className = "empty";
-    li.textContent = "Sin sesiones todavía.";
+    li.textContent = t("app.no_sessions");
     list.appendChild(li);
     return;
   }
@@ -511,7 +513,7 @@ async function loadSessions() {
     // Etiqueta: usuario_hilo_fecha (la primera pregunta va en el tooltip).
     const fecha = new Date(s.first).toLocaleDateString("sv-SE"); // AAAA-MM-DD
     li.textContent = `${currentUser()}_${s.thread_id}_${fecha}`;
-    li.title = `${s.title} (${s.count} preguntas)`;
+    li.title = t("app.questions_tip", { title: s.title, n: s.count });
     li.classList.toggle("active", s.thread_id === currentThread());
     li.addEventListener("click", () => openThread(s.thread_id));
     list.appendChild(li);
@@ -530,7 +532,7 @@ async function openThread(id) {
     const msgs = await res.json();
     for (const m of msgs) {
       attachFlow(addMessage("user", m.question), m.id);
-      addMessage("assistant", m.reply || "(respuesta no guardada)", m.memory, m.documents, m.origin);
+      addMessage("assistant", m.reply || t("app.resp_not_saved"), m.memory, m.documents, m.origin);
     }
   } catch (err) {}
   loadSessions();
@@ -546,7 +548,7 @@ async function showFlow(flowId, bubble) {
   bubble.classList.add("selected");
   try {
     const res = await fetch(`/flows/${flowId}?user_id=` + encodeURIComponent(currentUser()));
-    if (!res.ok) throw new Error("Flujo no encontrado");
+    if (!res.ok) throw new Error(t("app.flow_not_found"));
     const flow = await res.json();
     resetFlow();
     flow.steps.forEach(updateStep);
@@ -557,7 +559,7 @@ async function showFlow(flowId, bubble) {
     showChatGraph(flow.graph);
   } catch (err) {
     resetFlow();
-    document.getElementById("flow-summary").textContent = "Error: " + err.message;
+    document.getElementById("flow-summary").textContent = t("app.error", { m: err.message });
   }
 }
 
@@ -578,7 +580,7 @@ function handleEvent(ev) {
     }
     loadSessions(); // refresca el historial (nueva sesion / orden)
   } else if (ev.type === "error") {
-    addMessage("assistant", "Error: " + ev.message);
+    addMessage("assistant", t("app.error", { m: ev.message }));
   }
 }
 
@@ -629,9 +631,7 @@ function fillEmbeddingSelect() {
   for (const m of cfg.options.embedding_models[s]) sel.add(new Option(m, m));
   sel.value = cfg.embedding[s];
   $("emb-strategy-name").textContent = s;
-  $("emb-help").textContent = s === "auto_embed"
-    ? "autoEmbed: Atlas genera los vectores; cambiar de modelo crea un índice nuevo y Atlas re-embebe solo."
-    : "Los vectores los genera la app con la API de Voyage AI.";
+  $("emb-help").textContent = s === "auto_embed" ? t("app.emb_auto") : t("app.emb_app");
 }
 
 function updateChunkControls() {
@@ -643,9 +643,9 @@ function updateChunkControls() {
   if (!auto) {
     const [fs, fo] = cfg.options.fixed_chunk;
     size.value = fs; ov.value = fo;
-    $("chunk-help").textContent = "Tamaño y solape fijos para esta estrategia.";
+    $("chunk-help").textContent = t("app.chunk_fixed");
   } else {
-    $("chunk-help").textContent = "Elige tamaño y solape (solo con chunking manual + autoEmbed).";
+    $("chunk-help").textContent = t("app.chunk_auto");
   }
   ov.max = Math.floor(Number(size.value) / 2) - 1;
   if (Number(ov.value) > Number(ov.max)) ov.value = ov.max;
@@ -653,19 +653,10 @@ function updateChunkControls() {
   $("chunk-overlap-val").textContent = ov.value;
 }
 
-function renderPipelineNote() {
-  const s = cfg.ingest.strategy;
-  const same = cfg.llm.same_for_all;
-  $("pipeline-note").innerHTML =
-    `Ingesta: ${s}<br />Embedding: ${cfg.embedding[s]}<br />` +
-    `LLM chat: ${cfg.llm.chat.model}<br />LLM grafo: ${same ? "(el mismo)" : cfg.llm.graph.model}<br />` +
-    `Recuperación: ${cfg.retrieval.mode}<br />Búsqueda: ${cfg.retrieval.search_mode}<br />$rankFusion + $rerank + $graphLookup`;
-}
-
 function applyLlmVisibility() {
   const same = $("llm-same").checked;
   $("llm-graph").hidden = same;
-  $("llm-chat-title").textContent = same ? "LLM (grafo + chat)" : "LLM de chat";
+  $("llm-chat-title").textContent = same ? t("app.llm_both") : t("app.llm_chat");
   $("prompt-graph-link").hidden = !same;      // con LLM distintos, el enlace del grafo va en su propio bloque
 }
 
@@ -687,25 +678,26 @@ function fillConfigForm() {
   for (const r of ["chat", "graph"]) {
     $(r + "-base-url").value = cfg.llm[r].base_url;
     $(r + "-model").value = cfg.llm[r].model;
-    $(r + "-api-key").placeholder = cfg.llm[r].has_key ? "******** (configurada)" : "(sin clave)";
+    $(r + "-api-key").placeholder = cfg.llm[r].has_key ? t("app.key_set") : t("app.key_none");
   }
-  fillEmbeddingSelect(); updateChunkControls(); applyLlmVisibility(); renderPipelineNote();
+  fillEmbeddingSelect(); updateChunkControls(); applyLlmVisibility();
 }
 
 async function loadSettings() {
-  try { cfg = await apiJson("/settings"); fillConfigForm(); } catch (err) { $("settings-status").textContent = "Error: " + err.message; }
+  try { cfg = await apiJson("/settings"); fillConfigForm(); } catch (err) { $("settings-status").textContent = t("app.error", { m: err.message }); }
 }
 
 document.querySelectorAll("input[name=strategy]").forEach((r) => r.addEventListener("change", () => {
   if (radio("strategy") === "auto_embed") { $("chunk-size").value = cfg.ingest.chunk_size; $("chunk-overlap").value = cfg.ingest.chunk_overlap; }
   fillEmbeddingSelect(); updateChunkControls();
 }));
+// Textos de ayuda por modo de busqueda: funciones para resolver t() en el momento de uso.
 const SEARCH_HELP = {
-  hybrid: "La base de datos fusiona los dos rankings con Reciprocal Rank Fusion: lo mejor de ambos mundos.",
-  vector: "Entiende sinónimos y paráfrasis, pero puede fallar con siglas, códigos o nombres propios.",
-  bm25: "Acierta con términos exactos (p. ej. «RDL 19/2022»), pero no entiende sinónimos. No llama a Voyage.",
+  hybrid: () => t("app.search_hybrid"),
+  vector: () => t("app.search_vector"),
+  bm25: () => t("app.search_bm25"),
 };
-function updateSearchHelp() { $("search-help").textContent = SEARCH_HELP[radio("search_mode")] || ""; }
+function updateSearchHelp() { $("search-help").textContent = (SEARCH_HELP[radio("search_mode")] || (() => ""))(); }
 document.querySelectorAll("input[name=search_mode]").forEach((r) => r.addEventListener("change", updateSearchHelp));
 $("chunk-size").addEventListener("input", updateChunkControls);
 $("chunk-overlap").addEventListener("input", updateChunkControls);
@@ -727,8 +719,8 @@ $("save-settings").addEventListener("click", async () => {
     cfg = await apiJson("/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     $("chat-api-key").value = $("graph-api-key").value = ""; // la clave no se queda en el DOM
     fillConfigForm(); loadStatus();
-    $("settings-status").textContent = "Guardado ✓";
-  } catch (err) { $("settings-status").textContent = "Error: " + err.message; }
+    $("settings-status").textContent = t("app.saved");
+  } catch (err) { $("settings-status").textContent = t("app.error", { m: err.message }); }
 });
 
 // ---- Fuentes: ficheros, carpeta y repos ----
@@ -737,11 +729,11 @@ function logIngest(data) {
   const add = (cls, txt) => { const li = document.createElement("li"); li.className = cls; li.textContent = txt; log.appendChild(li); };
   for (const r of data.results) {
     add("ok", r.repo
-      ? `${r.repo} · ${r.entities} entidades · ${r.docs} docs · ${r.chunks} chunks`
-      : `${r.source} · ${r.strategy}/${r.model} · ${r.chunks} chunks · ${r.entities} entidades`);
+      ? t("app.ing_repo", { repo: r.repo, entities: r.entities, docs: r.docs, chunks: r.chunks })
+      : t("app.ing_file", { source: r.source, strategy: r.strategy, model: r.model, chunks: r.chunks, entities: r.entities }));
     (r.warnings || []).forEach((w) => add("warn", "⚠ " + w));
   }
-  (data.skipped || []).forEach((f) => add("skip", "ignorado: " + f));
+  (data.skipped || []).forEach((f) => add("skip", t("app.ing_ignored", { f })));
   (data.errors || []).forEach((e) => add("error", `${e.file}: ${e.error}`));
 }
 // Lanza una ingesta en segundo plano y muestra su progreso (GET /jobs/{id}).
@@ -750,7 +742,7 @@ async function runIngest(_btn, url, opts) {
   const log = $("ingest-log");
   const line = (cls, text) => { const li = document.createElement("li"); li.className = cls; li.textContent = text; log.appendChild(li); return li; };
   log.replaceChildren();
-  line("step", "Enviando…");
+  line("step", t("app.sending"));
   document.querySelectorAll("#view-config button").forEach((b) => (b.disabled = true));
   try {
     const { job_id } = await apiJson(url, opts);
@@ -761,12 +753,12 @@ async function runIngest(_btn, url, opts) {
         job = await apiJson("/jobs/" + job_id);
       } catch (err) {
         if (!(err instanceof TypeError)) throw err;          // error de red: reintentamos
-        line("warn", "Sin conexión con el servidor, reintentando…");
+        line("warn", t("app.reconnecting"));
         continue;
       }
       log.replaceChildren();
       const details = document.createElement("details"); details.open = true;
-      details.appendChild(Object.assign(document.createElement("summary"), { textContent: `Progreso (${job.status === "running" ? "en curso" : job.status})` }));
+      details.appendChild(Object.assign(document.createElement("summary"), { textContent: t("app.progress", { s: job.status === "running" ? t("app.job_running") : job.status }) }));
       const pre = document.createElement("pre"); pre.className = "job-log"; pre.textContent = job.log.join("\n");
       details.appendChild(pre); log.appendChild(details);
       pre.scrollTop = pre.scrollHeight;
@@ -774,10 +766,10 @@ async function runIngest(_btn, url, opts) {
     }
     if (job.status === "error") throw new Error(job.error);
     const done = job.result || { results: [], errors: [] };
-    if (job.status === "done") { line("ok", "Completado"); }
+    if (job.status === "done") { line("ok", t("app.completed")); }
     logIngest(done);
   } catch (err) {
-    line("error", "Error: " + (err.message || err));
+    line("error", t("app.error", { m: err.message || err }));
   }
   document.querySelectorAll("#view-config button").forEach((b) => (b.disabled = false));
   loadDocuments(); loadStatus(); loadOverviewGraph(); loadUsers();
@@ -806,26 +798,26 @@ async function loadStatus() {
   try {
     const st = await apiJson("/status");
     // Indices de busqueda
-    box.appendChild(el("h3", "", "Índices de búsqueda"));
+    box.appendChild(el("h3", "", t("app.idx_title")));
     if (st.indexes.length) {
-      const t = el("table", "status-table"); const head = t.createTHead().insertRow();
-      ["Colección", "Índice", "Tipo", "Estado", "Consultable"].forEach((c) => head.appendChild(el("th", "", c)));
-      const body = t.createTBody();
+      const t_ = el("table", "status-table"); const head = t_.createTHead().insertRow();
+      [t("app.col_collection"), t("app.col_index"), t("app.col_type"), t("app.col_status"), t("app.col_queryable")].forEach((c) => head.appendChild(el("th", "", c)));
+      const body = t_.createTBody();
       for (const i of st.indexes) {
         const r = body.insertRow();
         r.appendChild(el("td", "", i.collection)); r.appendChild(el("td", "mono", i.name)); r.appendChild(el("td", "", i.type));
         const td = el("td"); td.appendChild(el("span", "pill " + (i.status === "READY" ? "ok" : "wait"), i.status || "?")); r.appendChild(td);
         r.appendChild(el("td", i.queryable ? "yes" : "no", i.queryable ? "✓" : "✗"));
       }
-      box.appendChild(t);
-    } else box.appendChild(el("p", "status", "Sin índices (¿falló la creación al arrancar? Revisa los logs [setup])."));
+      box.appendChild(t_);
+    } else box.appendChild(el("p", "status", t("app.no_indexes")));
     // Recuentos
-    box.appendChild(el("h3", "", "Contenido"));
+    box.appendChild(el("h3", "", t("app.content")));
     const tiles = el("div", "tiles");
-    for (const [k, v] of Object.entries(st.counts)) { const t = el("div", "tile"); t.appendChild(el("b", "", String(v))); t.appendChild(el("span", "", k)); tiles.appendChild(t); }
+    for (const [k, v] of Object.entries(st.counts)) { const tile = el("div", "tile"); tile.appendChild(el("b", "", String(v))); tile.appendChild(el("span", "", k)); tiles.appendChild(tile); }
     box.appendChild(tiles);
-    if (st.error) box.appendChild(el("p", "warn", "Error: " + st.error));
-  } catch (err) { box.appendChild(el("p", "warn", "Error: " + err.message)); }
+    if (st.error) box.appendChild(el("p", "warn", t("app.error", { m: st.error })));
+  } catch (err) { box.appendChild(el("p", "warn", t("app.error", { m: err.message }))); }
 }
 $("refresh-status").addEventListener("click", loadStatus);
 
