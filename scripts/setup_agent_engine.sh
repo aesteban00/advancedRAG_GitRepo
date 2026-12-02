@@ -21,7 +21,7 @@ command -v agentengine >/dev/null || { echo "Instala la CLI 'agentengine' primer
 
 # --- valores del .env (la memoria usa su PROPIO LLM, MEMORY_LLM_*, independiente del de chat CHAT_LLM_*) ---
 CTX="${AGENTENGINE_CONTEXT:-graphrag}"
-DB="${MEMORY_MONGODB_DATABASE:-${MONGODB_DATABASE:-graphrag_demo}}"   # BBDD de la MEMORIA (en main = graphrag_demo; en ramas = <rama>_memory)
+DB="${MEMORY_MONGODB_DATABASE:-${MONGODB_DATABASE:-graphrag_demo}}"   # BBDD de la MEMORIA: se sube como secret MONGOMEM_DB_NAME (ramas = <rama>_memory)
 LLM_KEY="${MEMORY_LLM_API_KEY:-}"
 AUTH_HEADER="${MEMORY_LLM_AUTH_HEADER:-authorization}"
 for v in MONGODB_URI VOYAGE_API_KEY MEMORY_LLM_BASE_URL MEMORY_LLM_MODEL AGENTIC_MEMORY_PROJECT_ID AGENTENGINE_ORG_ID; do
@@ -101,10 +101,7 @@ fi
 echo "+ project-config.yaml (raiz) -> agent-engine/project-config.yaml"
 
 echo "== 3/5 Secrets de proyecto (la memoria corre en Agent Engine y no ve tu .env)"
-secret MONGODB_URI "$MONGODB_URI"
-secret MONGODB_DATABASE "$DB"
-secret VOYAGE_API_KEY "$VOYAGE_API_KEY"
-secret LLM_API_KEY "$LLM_KEY"
+DRY_RUN="${DRY_RUN:-}" ./scripts/sync_secrets.sh
 
 echo "== 4/5 Aplicar la configuracion de memoria"
 ( cd agent-engine 2>/dev/null || true

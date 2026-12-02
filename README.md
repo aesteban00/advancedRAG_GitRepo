@@ -165,7 +165,7 @@ scripts/worktree.sh mi-mejora 8091   # crea ../advancedRAG_mi_mejora con su .env
 | `CHAT_LLM_API_KEY` / `CHAT_LLM_BASE_URL` / `CHAT_LLM_MODEL` | Chat LLM por defecto (cualquier proveedor compatible con OpenAI). Editable en la pestaña Configuración |
 | `VOYAGE_API_KEY` | Embeddings de las estrategias manuales y de la memoria |
 | `MONGODB_URI` | Conexión a Atlas (la app y la memoria usan el mismo cluster) |
-| `MONGODB_DATABASE` / `MEMORY_MONGODB_DATABASE` | BBDD de la app y de la memoria. **Las fija el sistema según la rama** (ver *Ramas* abajo): `main` usa `graphrag_demo`; cada rama nueva usa `<rama>` y `<rama>_memory` |
+| `MONGODB_DATABASE` / `MEMORY_MONGODB_DATABASE` | BBDD de la app y de la memoria. **Las fija el sistema según la rama** (ver *Ramas* abajo): `main` usa `graphrag_demo`; cada rama nueva usa `<rama>` y `<rama>_memory`. En Agent Engine la BBDD de memoria de una rama la fija el secret `MONGOMEM_DB_NAME`, que sube `scripts/sync_secrets.sh` (con `main` no se toca) |
 | `ADMIN_TOKEN` | (Opcional) Contraseña del usuario reservado `admin`, que puede eliminar documentos y repos públicos de cualquier usuario. Vacía = modo admin desactivado |
 | `GITHUB_TOKEN` | (Opcional) sube el límite de GitHub de 60 a 5000 peticiones/h |
 | `AGENTIC_MEMORY_PROJECT_ID` | Proyecto de Agent Engine donde vive la memoria |

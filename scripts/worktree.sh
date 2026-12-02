@@ -9,7 +9,7 @@
 #    * La rama debe existir (crala con scripts/new_branch.sh).
 #    * main no puede estar en dos carpetas: para main usa la carpeta original.
 #    * El .env se COPIA (no se enlaza): el hook de cada carpeta lo reescribe.
-#    * .venv se enlaza (solo lectura de dependencias).
+#    * .venv e interna/ se enlazan (dependencias y esquemas; interna/ no esta versionada).
 # ============================================================
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -37,6 +37,7 @@ echo "== Copiando configuracion privada (.env y envs/)"
 cp "$ROOT/.env" .env && chmod 600 .env
 rm -rf envs && cp -R "$ROOT/envs" envs
 [ -e .venv ] || ln -s "$ROOT/.venv" .venv
+[ -e interna ] || { [ -d "$ROOT/interna" ] && ln -s "$ROOT/interna" interna; }   # esquemas de la pestaña Autoembedding
 echo "== Ajustando .env a la rama $BR"
 python3 scripts/branch_env.py "$BR"
 
